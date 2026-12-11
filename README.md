@@ -1,6 +1,6 @@
 <div align="center">
 
-![Build — Turn your time into progress.](README-assets/hero-banner.png)
+![Build — Turn your time into progress.](README-assets/1796984188320.png)
 
 # Build
 
