@@ -1,0 +1,945 @@
+<resources>
+    <string name="app_name">Build</string>
+    <string name="app_version_footer">BUILD v12.5.0</string>
+
+    <!-- Navigation -->
+    <string name="nav_trend">Trend</string>
+    <string name="nav_island">Island</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_badge">100% OFFLINE • ON-DEVICE</string>
+    <string name="onboarding_title">Grow a quiet island by using your phone less.</string>
+    <string name="onboarding_subtitle">Build reads your screen time locally to power your island. No accounts, no internet, no cloud, and never any guilt.</string>
+    <string name="onboarding_point_privacy_title">Private by design</string>
+    <string name="onboarding_point_privacy_desc">No internet permission, no analytics, and backups are off. Everything stays on your phone.</string>
+    <string name="onboarding_point_gentle_title">Gentle, never shaming</string>
+    <string name="onboarding_point_gentle_desc">A heavy screen day never erases your progress. Your island simply turns cloudy and brightens again tomorrow.</string>
+    <string name="onboarding_point_access_title">Why Usage Access is needed</string>
+    <string name="onboarding_point_access_desc">Android keeps app usage stats protected. Enabling Usage Access lets Build measure your daily screen time and exclude essentials like Phone, Maps, and Banking.</string>
+    <string name="onboarding_grant_access">Open Usage Access Settings</string>
+    <string name="onboarding_continue">Enter Build</string>
+    <string name="onboarding_permission_granted">Usage access is active</string>
+
+    <!-- Island Screen -->
+    <string name="island_stage_label">Stage %1$d of %2$d</string>
+    <string name="island_energy_bank">Banked Energy</string>
+    <string name="island_today_energy">Today\'s Energy</string>
+    <string name="island_coins">Coins</string>
+    <string name="island_next_growth">Next Growth</string>
+    <string name="island_grow_action">Grow Island</string>
+    <string name="island_need_more">Collect %1$d more Energy &amp; %2$d Coins</string>
+    <string name="island_ready_to_grow">Ready to build! Tap to grow your island.</string>
+    <string name="island_max_stage_title">Sanctuary Complete</string>
+    <string name="island_max_stage_desc">Your island has reached full bloom. Keep tending your calm daily rhythm.</string>
+    <string name="island_roadmap_button">Roadmap</string>
+    <string name="island_roadmap_title">Island Growth Roadmap</string>
+    <string name="island_stage_unlocked">Built</string>
+    <string name="island_stage_next">Next</string>
+    <string name="island_stage_locked">Locked</string>
+    <string name="island_drag_hint">Drag gently to inspect</string>
+    <string name="island_weather_sunny">Bright Skies</string>
+    <string name="island_weather_breezy">Calm Breeze</string>
+    <string name="island_weather_misty">Soft Clouds</string>
+    <string name="island_weather_cloudy">Cloudy &amp; Resting</string>
+    <string name="island_weather_vacation">Vacation Calm</string>
+    <string name="island_message_sunny">Clear skies over your island. Every mindful hour banks energy for midnight.</string>
+    <string name="island_message_breezy">A gentle pace today. Your island is soaking in the warm breeze.</string>
+    <string name="island_message_misty">Getting close to today\'s limit. A short pause will keep your skies bright.</string>
+    <string name="island_message_cloudy">A cloudy day — nothing is lost. Your island is simply resting and will brighten tomorrow.</string>
+    <string name="island_message_vacation">Vacation mode is on. Enjoy your time away — your streak is safely paused.</string>
+
+    <!-- Island 10 Stages -->
+    <string name="stage_1_name">Bare Sandbar</string>
+    <string name="stage_1_desc">A quiet shoal of warm sand rising from calm waters.</string>
+    <string name="stage_2_name">Meadow Grass</string>
+    <string name="stage_2_desc">Soft emerald turf and coastal wildflowers take root.</string>
+    <string name="stage_3_name">Pine &amp; Palm Grove</string>
+    <string name="stage_3_desc">Young evergreens and shoreline palms bring cool shade.</string>
+    <string name="stage_4_name">Freshwater Spring</string>
+    <string name="stage_4_desc">A clear turquoise tidepool framed by smooth stepping stones.</string>
+    <string name="stage_5_name">Timber Huts</string>
+    <string name="stage_5_desc">Cozy clay-roofed cabins whose windows glow warmly at dusk.</string>
+    <string name="stage_6_name">Harbor Pier &amp; Boat</string>
+    <string name="stage_6_desc">A weathered wooden dock with a bobbing skiff moored at the shore.</string>
+    <string name="stage_7_name">Coastal Windmill</string>
+    <string name="stage_7_desc">A stone windmill turning gently beside terraced garden beds.</string>
+    <string name="stage_8_name">Cliffside Lighthouse</string>
+    <string name="stage_8_desc">A striped beacon sweeping warm light across the night tide.</string>
+    <string name="stage_9_name">Harbor Village</string>
+    <string name="stage_9_desc">Stone cottages, cobblestone paths, and softly lit harbor lanterns.</string>
+    <string name="stage_10_name">Sanctuary Isle</string>
+    <string name="stage_10_desc">A hilltop pagoda, cherry blossoms, and a sailboat drifting offshore.</string>
+
+    <!-- Time of Day -->
+    <string name="time_auto">Live</string>
+    <string name="time_dawn">Dawn</string>
+    <string name="time_day">Day</string>
+    <string name="time_dusk">Dusk</string>
+    <string name="time_night">Night</string>
+
+    <!-- Trend (formerly Today) Screen -->
+    <string name="trend_title">Trend</string>
+    <string name="today_screen_time">Screen Time</string>
+    <string name="today_goal_of">of %1$s limit</string>
+    <string name="today_energy_title">Daily Energy</string>
+    <string name="today_energy_desc">Starts at 100 each morning and drops to 0 at your limit. Whatever remains at midnight is banked.</string>
+    <string name="today_midnight_preview">Projected at midnight: +%1$d Energy, +%2$d Coins</string>
+    <string name="today_midnight_preview_cloudy">Over limit today — your island rests with zero progress lost.</string>
+    <string name="today_midnight_preview_vacation">Vacation mode active — streak protected today.</string>
+    <string name="today_apps_header">App Activity Today</string>
+    <string name="today_apps_excluded_note">%1$d essential apps excluded</string>
+    <string name="today_exclude_button">Exclude</string>
+    <string name="today_included_button">Excluded</string>
+    <string name="today_no_usage_title">A quiet screen so far</string>
+    <string name="today_no_usage_desc">Grant Usage Access in Privacy settings so Build can measure your screen time locally.</string>
+    <string name="today_grant_access_cta">Grant Usage Access</string>
+
+    <!-- Stats Screen -->
+    <string name="stats_title">Statistics</string>
+    <string name="stats_current_streak">Current streak</string>
+    <string name="stats_best_streak">Best streak</string>
+    <string name="stats_calm_days">Calm days</string>
+    <string name="stats_days_unit">days</string>
+    <string name="stats_day_unit">day</string>
+    <string name="stats_vacation_paused">Streak paused (Vacation)</string>
+    <string name="stats_activity_title">Activity Grid</string>
+    <string name="stats_activity_subtitle">Brighter tiles mean less screen time</string>
+    <string name="stats_range_week">Week</string>
+    <string name="stats_range_month">Month</string>
+    <string name="stats_range_year">Year</string>
+    <string name="stats_legend_more">More</string>
+    <string name="stats_legend_less">Less</string>
+    <string name="stats_legend_vacation">Vacation</string>
+    <string name="stats_calendar_title">Month Calendar</string>
+    <string name="stats_tap_hint">Tap any day for details</string>
+    <string name="stats_prev_month">Previous month</string>
+    <string name="stats_next_month">Next month</string>
+
+    <!-- Day Detail Sheet -->
+    <string name="day_detail_screen_time">Screen Time</string>
+    <string name="day_detail_goal">Daily Limit</string>
+    <string name="day_detail_energy">Energy Left</string>
+    <string name="day_detail_coins">Coins Earned</string>
+    <string name="day_detail_status_under">Under limit • Bright day</string>
+    <string name="day_detail_status_over">Over limit • Cloudy &amp; resting</string>
+    <string name="day_detail_status_vacation">Vacation day • Streak protected</string>
+    <string name="day_detail_status_no_data">No recorded usage on this day</string>
+    <string name="day_detail_top_apps">Recorded Apps</string>
+    <string name="day_detail_close">Close</string>
+
+    <!-- Celebration -->
+    <string name="celebration_day_title">A Calm Day Complete!</string>
+    <string name="celebration_day_desc">You finished under your limit. +%1$d Energy banked and +%2$d Coins earned.</string>
+    <string name="celebration_stage_title">Island Grew: %1$s!</string>
+    <string name="celebration_stage_desc">New voxel landmarks have blossomed across your sanctuary.</string>
+    <string name="celebration_dismiss">Lovely</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_default_profile_name">Builder</string>
+    <string name="settings_edit_profile">Edit profile</string>
+    <string name="settings_profile_name_label">Display name</string>
+    <string name="settings_profile_pick_photo">Choose photo</string>
+    <string name="settings_profile_remove_photo">Remove photo</string>
+    <string name="settings_profile_save">Save</string>
+    <string name="settings_app_style_row">App style</string>
+
+    <!-- Settings 2x2 Grid Cards -->
+    <string name="settings_card_appearance_title">Appearance</string>
+    <string name="settings_card_appearance_desc">Theme, accent and background</string>
+    <string name="settings_card_preferences_title">Preferences</string>
+    <string name="settings_card_preferences_desc">Language, week start, limit and apps</string>
+    <string name="settings_card_data_title">Data</string>
+    <string name="settings_card_data_desc">Export, import and reset</string>
+    <string name="settings_card_privacy_title">Privacy</string>
+    <string name="settings_card_privacy_desc">Usage access and local storage</string>
+    <string name="settings_about_row">About this app</string>
+
+    <!-- Settings Sub-sheets -->
+    <string name="settings_daily_goal">Daily Screen-Time Limit</string>
+    <string name="settings_daily_goal_desc">Energy reaches 0 when screen time reaches this limit.</string>
+    <string name="settings_vacation_mode">Vacation Mode</string>
+    <string name="settings_vacation_desc">Pause daily tracking without breaking your streak.</string>
+    <string name="settings_week_start_label">Week starts on</string>
+    <string name="settings_week_monday">Monday</string>
+    <string name="settings_week_sunday">Sunday</string>
+    <string name="settings_excluded_apps">Excluded Essential Apps</string>
+    <string name="settings_excluded_apps_desc">%1$d apps excluded (e.g., Phone, Maps, Banking)</string>
+    <string name="settings_manage">Manage</string>
+    <string name="settings_style_label">App Style</string>
+    <string name="settings_style_classic">Classic</string>
+    <string name="settings_style_classic_desc">App list, capsule bottom bar and every setting neatly organized.</string>
+    <string name="settings_style_minimal">Minimal</string>
+    <string name="settings_style_minimal_desc">5-day compact cards, pitch-black canvas and a minimal floating pill bar.</string>
+    <string name="settings_style_express">Express</string>
+    <string name="settings_style_express_desc">Rounded shapes, springy motion and a wider typeface.</string>
+    <string name="settings_theme_label">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_accent_label">Accent Color</string>
+    <string name="settings_background_label">Background</string>
+    <string name="settings_bg_solid">Solid</string>
+    <string name="settings_bg_gradient">Gradient</string>
+    <string name="settings_bg_dots">Dots</string>
+    <string name="settings_bg_oled">OLED Black</string>
+    <string name="settings_language_label">Language</string>
+    <string name="settings_lang_system">System</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_es">Español</string>
+
+    <!-- Data sheet -->
+    <string name="data_export_title">Export local backup</string>
+    <string name="data_export_desc">Save your history, island progress, and preferences as a local JSON file.</string>
+    <string name="data_export_button">Export JSON</string>
+    <string name="data_import_title">Import local backup</string>
+    <string name="data_import_desc">Restore from a Build JSON file saved on this device.</string>
+    <string name="data_import_button">Import JSON</string>
+    <string name="data_reset_title">Reset all data</string>
+    <string name="data_reset_desc">Clear local history, energy, coins, excluded apps, and island tiles.</string>
+    <string name="data_reset_button">Reset</string>
+    <string name="data_reset_confirm_title">Reset Build?</string>
+    <string name="data_reset_confirm_desc">This permanently erases your on-device history and island progress. This cannot be undone.</string>
+    <string name="data_reset_confirm_action">Reset Everything</string>
+    <string name="data_cancel">Cancel</string>
+    <string name="data_export_success">Backup saved locally.</string>
+    <string name="data_export_saved_to">Backup saved to %1$s/%2$s</string>
+    <string name="data_export_saved_file">Backup saved: %1$s</string>
+    <string name="data_export_error">Could not save backup file.</string>
+    <string name="data_import_success">Backup restored successfully.</string>
+    <string name="data_import_error">Could not read that backup file.</string>
+    <string name="data_import_newer_version">This backup was made by a newer version of Build.</string>
+    <string name="data_import_io_error">Could not restore backup. Your existing data was kept.</string>
+    <string name="data_reset_done">All local data has been reset.</string>
+
+    <!-- Privacy & About -->
+    <string name="settings_usage_access">Usage Access Permission</string>
+    <string name="settings_usage_granted">Granted</string>
+    <string name="settings_usage_needed">Required for screen-time tracking</string>
+    <string name="privacy_stored_title">What is stored on this device</string>
+    <string name="privacy_stored_body">• Daily screen-time totals, limits, and top app summaries (Room database)\n• Your excluded essential app package list and placed island pieces (Room database)\n• Banked energy, coins, island expansion, style, and local profile photo (DataStore &amp; app files)\n\nNothing ever leaves your phone: Build has no INTERNET permission, no accounts, no analytics, no ads, and Android cloud backup is disabled.</string>
+    <string name="about_title">About Build</string>
+    <string name="about_tagline">A calm, 100% offline screen-time sanctuary where mindful days slowly grow a voxel island.</string>
+    <string name="about_version_label">Version 12.5.0 • 100% On-Device</string>
+
+    <!-- Excluded Apps Sheet -->
+    <string name="excluded_title">Exclude Essential Apps</string>
+    <string name="excluded_subtitle">Excluded apps never count toward your daily screen-time limit.</string>
+    <string name="excluded_search_hint">Search installed apps…</string>
+    <string name="excluded_essential_badge">Essential</string>
+    <string name="excluded_quick_essentials">Exclude Suggested Essentials</string>
+    <string name="excluded_empty">No matching launchable apps found.</string>
+    <string name="excluded_done">Done</string>
+
+    <!-- Accent names -->
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_seafoam">Seafoam</string>
+    <string name="accent_terracotta">Terracotta</string>
+    <string name="accent_cobalt">Cobalt</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_lavender">Lavender</string>
+    <string name="accent_picker_subtitle">Used on buttons and highlights</string>
+    <string name="accent_tab_colors">Colors</string>
+    <string name="accent_tab_custom">Custom</string>
+    <string name="accent_hex_label">Hex</string>
+    <string name="accent_default_desc">Default Build green</string>
+    <string name="today_classic_title">Today</string>
+    <string name="today_classic_new_limit">Limit</string>
+    <string name="today_classic_of_goal">%1$s of %2$s</string>
+
+    <!-- Formatting helpers -->
+    <string name="duration_hm">%1$dh %2$dm</string>
+    <string name="duration_m">%1$dm</string>
+    <string name="duration_h">%1$dh</string>
+    <string name="weekday_mon">M</string>
+    <string name="weekday_tue">T</string>
+    <string name="weekday_wed">W</string>
+    <string name="weekday_thu">T</string>
+    <string name="weekday_fri">F</string>
+    <string name="weekday_sat">S</string>
+    <string name="weekday_sun">S</string>
+    <string name="weekday_short_sun">Sun</string>
+    <string name="weekday_short_mon">Mon</string>
+    <string name="weekday_short_tue">Tue</string>
+    <string name="weekday_short_wed">Wed</string>
+    <string name="weekday_short_thu">Thu</string>
+    <string name="weekday_short_fri">Fri</string>
+    <string name="weekday_short_sat">Sat</string>
+
+    <!-- Trend Redesign -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="trend_status_under">Under limit · %1$d energy left</string>
+    <string name="trend_status_over">Over limit · Cloudy &amp; resting</string>
+    <string name="trend_status_vacation">Vacation mode · Streak paused</string>
+    <string name="trend_consistency">Consistency</string>
+    <string name="trend_chart_title">Screen time trend</string>
+    <string name="trend_chart_goal_label">Limit %1$s</string>
+    <string name="trend_chart_tap_hint">Tap a day to inspect</string>
+    <string name="trend_filter_sort_desc">Filter and sort apps</string>
+    <string name="trend_sort_most_used">Most used</string>
+    <string name="trend_sort_name">Alphabetical</string>
+    <string name="trend_sort_limits">With limits first</string>
+    <string name="trend_filter_hide_excluded">Hide excluded apps</string>
+    <string name="trend_filter_show_excluded">Show excluded apps</string>
+    <string name="trend_add_limit_fab">Set app daily limit</string>
+    <string name="trend_limit_sheet_title">Set daily limit</string>
+    <string name="trend_limit_sheet_subtitle">Pick an app to set a gentle daily limit.</string>
+    <string name="trend_limit_for_app">Daily limit for %1$s</string>
+    <string name="trend_limit_save">Save limit</string>
+    <string name="trend_limit_remove">Remove limit</string>
+    <string name="trend_limit_excluded_label">Excluded from daily limit</string>
+    <string name="trend_limit_usage_of">%1$s / %2$s</string>
+    <string name="trend_limit_button_desc">Set daily limit for %1$s</string>
+    <string name="trend_vacation_toggle_desc">Toggle vacation mode</string>
+    <string name="trend_empty_category">No apps in this category on this day.</string>
+
+    <string-array name="trend_motivational_quotes">
+        <item>Small quiet hours build a calmer mind.</item>
+        <item>Every pause lets your island breathe and grow.</item>
+        <item>Protect your attention like something precious.</item>
+        <item>Less scrolling today, more space for what matters.</item>
+        <item>Steady calm days outlast every burst of willpower.</item>
+        <item>A cloudy day never erases what you have built.</item>
+        <item>Rest your eyes, let the island do the growing.</item>
+    </string-array>
+
+    <!-- App Categories -->
+    <string name="cat_all">All</string>
+    <string name="cat_social">Social</string>
+    <string name="cat_video">Video</string>
+    <string name="cat_games">Games</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_productivity">Work</string>
+    <string name="cat_news">Reading</string>
+    <string name="cat_maps">Maps</string>
+    <string name="cat_other">Other</string>
+
+    <!-- Stats Overview Redesign -->
+    <string name="stats_tab_overview">Overview</string>
+    <string name="stats_tab_activity">Activity</string>
+    <string name="stats_my_island">My island</string>
+    <string name="stats_tiles_built">%1$d of 256 tiles built</string>
+    <string name="stats_consistency_label">Consistency</string>
+    <string name="stats_window_7d">Last 7 days</string>
+    <string name="stats_window_30d">Last 30 days</string>
+    <string name="stats_window_90d">Last 90 days</string>
+    <string name="stats_window_year">Full year</string>
+    <string name="stats_days_under_goal">Days under limit</string>
+    <string name="stats_this_week">This week</string>
+    <string name="stats_this_month">This month</string>
+    <string name="stats_this_year">This year</string>
+    <string name="stats_prev_year">Previous year</string>
+    <string name="stats_next_year">Next year</string>
+
+    <!-- Sprite Island Builder -->
+    <string name="builder_sheet_title">Build</string>
+    <string name="builder_tab_terrain">Terrain</string>
+    <string name="builder_tab_nature">Nature</string>
+    <string name="builder_tab_props">Props</string>
+    <string name="builder_tab_water">Water</string>
+    <string name="builder_tab_buildings">Buildings</string>
+    <string name="builder_level_badge">Lv. %1$d</string>
+    <string name="builder_level_short">Lv. %1$d</string>
+    <string name="builder_unlocks_level">Unlocks at Level %1$d</string>
+    <string name="builder_expand_title">Expand island</string>
+    <string name="builder_expand_cost_desc">Unlock %1$d×%2$d shoreline · %3$dc · %4$de</string>
+    <string name="builder_expand_max_title">Full 16×16 island unlocked</string>
+    <string name="builder_expand_max_desc">All coastal rings are open for building.</string>
+    <string name="builder_tool_place">Place</string>
+    <string name="builder_tool_erase">Erase</string>
+    <string name="builder_tool_flip">Flip</string>
+    <string name="builder_tool_grid">Grid</string>
+    <string name="builder_place_action">Place %1$s · %2$dc %3$de</string>
+    <string name="builder_cannot_place_here">Cannot place on this tile</string>
+    <string name="builder_erase_action">Erase · +%1$dc refund</string>
+    <string name="builder_nothing_to_erase">Nothing erasable here</string>
+    <string name="builder_refund_notice">Erased · +%1$d coins refunded</string>
+    <string name="island_insufficient_funds">Use your phone less to earn more</string>
+
+    <!-- About > Licenses -->
+    <string name="about_licenses_button">Licenses</string>
+    <string name="about_licenses_title">Licenses</string>
+    <string name="about_licenses_mykonos_credit">Mykonos Island Voxels by boona13 (MIT License)</string>
+    <string name="about_licenses_mit_text">MIT License\n\nCopyright (c) boona13\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</string>
+
+    <!-- Navigation & Shared Controls -->
+    <string name="nav_plan">Plan</string>
+    <string name="cd_navigate_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Theme & Option Enums -->
+    <string name="color_theme_build">Build</string>
+    <string name="color_theme_forest">Forest</string>
+    <string name="color_theme_ocean">Ocean</string>
+    <string name="color_theme_slate">Slate</string>
+    <string name="color_theme_warm">Warm</string>
+    <string name="check_style_square">Rounded square</string>
+    <string name="check_style_circle">Circle</string>
+    <string name="check_style_cookie">Cookie</string>
+    <string name="effect_confetti">Confetti</string>
+    <string name="effect_sparkles">Sparkles</string>
+    <string name="effect_none">None</string>
+    <string name="trend_open_last_used">Last used</string>
+    <string name="auto_backup_off">Off</string>
+    <string name="auto_backup_daily">Daily</string>
+    <string name="auto_backup_weekly">Weekly</string>
+
+    <!-- Focus Timer Sheet -->
+    <string name="focus_sheet_title">Focus Time</string>
+    <string name="focus_sheet_subtitle">Step away from distractions for a calm, offline block.</string>
+    <string name="focus_session_done">Focus session complete</string>
+    <string name="focus_status_running">Stay present</string>
+    <string name="focus_status_paused">Paused</string>
+    <string name="focus_status_completed">Session complete</string>
+    <string name="focus_status_ready">Ready to focus</string>
+    <string name="focus_reset">Reset</string>
+    <string name="focus_pause">Pause</string>
+    <string name="focus_resume">Resume</string>
+    <string name="focus_start">Start</string>
+    <string name="focus_finish">Done</string>
+    <string name="focus_close">Close</string>
+    <string name="focus_ends_at">Ends at %1$s</string>
+    <string name="focus_preset_min">%1$d min</string>
+    <string name="focus_preset_hr">%1$d hr</string>
+    <string name="focus_reward_threshold_hint">4h+ focus unlocks +5 Coins &amp; +10 Energy</string>
+    <string name="focus_reward_unlock_active">Reward on completion: +%1$d Coins · +%2$d Energy</string>
+    <string name="focus_reward_earned">+%1$d Coins · +%2$d Energy earned!</string>
+    <string name="focus_edit_duration">Custom duration</string>
+    <string name="focus_custom_badge">Custom · %1$s</string>
+    <string name="focus_what_focusing_on">What are you focusing on?</string>
+    <string name="focus_session_name_placeholder">Enter session name</string>
+    <string name="focus_clear_name">Clear session name</string>
+    <string name="focus_default_session_name">Focus</string>
+    <string name="focus_start_session_cta">Start session · %1$s</string>
+    <string name="focus_lock_active_badge">Focus lock active</string>
+    <string name="focus_lock_active_note">Phone stays locked until the timer finishes or you unlock to stop.</string>
+    <string name="focus_risk_stop_button">Unlock to stop</string>
+    <string name="focus_stop_auth_title">Stop focus session</string>
+    <string name="focus_stop_auth_subtitle">Verify with fingerprint, face, or device lock to end this session early</string>
+    <string name="focus_stop_cancelled_toast">Verification required to stop focus session</string>
+    <string name="focus_stop_no_lock_title">No device lock set</string>
+    <string name="focus_stop_no_lock_message">Set up a screen lock, fingerprint, or face unlock in Android settings to require verification before stopping. End this session now?</string>
+    <string name="focus_stop_anyway">End session</string>
+    <string name="plan_fab_focus_subtitle">Timed session with phone lock</string>
+    <string name="plan_fab_block_subtitle">Schedule a block or routine</string>
+    <string name="plan_fab_todo_subtitle">Add a note for the day</string>
+
+    <!-- Android Native Biometric App Lock -->
+    <string name="app_lock_prompt_unlock_title">Unlock Build</string>
+    <string name="app_lock_prompt_unlock_subtitle">Verify with fingerprint, face, or device lock</string>
+    <string name="app_lock_prompt_enable_title">Enable App Lock</string>
+    <string name="app_lock_prompt_enable_subtitle">Confirm your identity to lock Build on launch and return</string>
+    <string name="app_lock_prompt_disable_title">Disable App Lock</string>
+    <string name="app_lock_prompt_disable_subtitle">Confirm your identity to turn off App Lock</string>
+    <string name="app_lock_gate_title">Build is locked</string>
+    <string name="app_lock_gate_subtitle">Use Android biometric or device unlock to continue.</string>
+    <string name="app_lock_unlock_action">Unlock</string>
+    <string name="app_lock_feedback_cancelled">Authentication cancelled. Tap Unlock to try again.</string>
+    <string name="app_lock_feedback_lockout">Too many failed attempts. Try again in a moment or use your device PIN, pattern, or password.</string>
+    <string name="app_lock_feedback_lockout_permanent">Biometric unlock is temporarily locked by Android. Unlock your device or use your device PIN, pattern, or password.</string>
+    <string name="app_lock_feedback_error">Authentication could not be completed. Tap Unlock to try again.</string>
+    <string name="app_lock_unavailable_no_hardware">This device does not support biometric or secure screen-lock authentication.</string>
+    <string name="app_lock_unavailable_hardware_busy">Biometric hardware is currently unavailable. Please try again later.</string>
+    <string name="app_lock_unavailable_none_enrolled">No fingerprint, face unlock, or screen lock (PIN, pattern, or password) is set up on this device. Set one up in Android to enable App Lock.</string>
+    <string name="app_lock_unavailable_security_update">A system security update is required before biometric authentication can be used on this device.</string>
+    <string name="app_lock_unavailable_unsupported">Device authentication is not supported on this device.</string>
+
+    <!-- Plan Tab -->
+    <string name="plan_toggle_calendar">Toggle month calendar</string>
+    <string name="plan_anytime_header">Anytime</string>
+    <string name="plan_todo_header">To-do</string>
+    <string name="plan_empty_title">No to-dos yet</string>
+    <string name="plan_empty_subtitle">Tap + to write a to-do note for this day or start Focus Time.</string>
+    <string name="plan_add_block">Add planned block</string>
+    <string name="plan_delete_block">Delete planned block</string>
+    <string name="plan_toggle_complete">Toggle block completion</string>
+    <string name="plan_daily_limit_badge">Daily limit · %1$s</string>
+    <string name="plan_add_block_title">New focus block</string>
+    <string name="plan_add_todo_title">New to-do</string>
+    <string name="plan_todo_for_date">For %1$s</string>
+    <string name="plan_todo_note_label">To-do note</string>
+    <string name="plan_todo_note_placeholder">Write something to do on this day…</string>
+    <string name="plan_save_todo">Add to-do</string>
+    <string name="plan_delete_todo">Delete to-do</string>
+    <string name="plan_toggle_todo">Toggle to-do completion</string>
+    <string name="plan_block_name_label">Title</string>
+    <string name="plan_block_name_placeholder">Morning walk, Deep work, Reading…</string>
+    <string name="plan_type_scheduled">Scheduled time</string>
+    <string name="plan_repeat_daily">Repeat daily</string>
+    <string name="plan_start_time_label">Start time</string>
+    <string name="plan_duration_label">Duration</string>
+    <string name="plan_category_label">Focus area</string>
+    <string name="plan_save_block">Save block</string>
+
+    <!-- Appearance Subpage -->
+    <string name="appearance_subtitle">Themes, colors and animations</string>
+    <string name="appearance_color_theme">Color theme</string>
+    <string name="appearance_check_style">Check style</string>
+    <string name="appearance_section_performance">Performance</string>
+    <string name="appearance_reduce_animations">Reduce animations</string>
+    <string name="appearance_reduce_animations_desc">Simplifies motion, celebrations and transitions</string>
+    <string name="appearance_ambient_particles">High Graphic Island</string>
+    <string name="appearance_ambient_particles_desc">3D voxel island graphics; turn off for 2D island &amp; Compose effects overlay</string>
+
+    <!-- Preferences Subpage -->
+    <string name="preferences_subtitle">Limits, layout, focus and privacy</string>
+    <string name="pref_section_general">General</string>
+    <string name="pref_day_starts">Day starts at</string>
+    <string name="pref_day_start_midnight">Midnight (12 AM)</string>
+    <string name="pref_day_start_2am">2:00 AM</string>
+    <string name="pref_day_start_4am">4:00 AM</string>
+    <string name="pref_day_start_6am">6:00 AM</string>
+    <string name="pref_completion_effect">Completion effect</string>
+    <string name="pref_sound_on_complete">Sound on complete</string>
+    <string name="pref_trend_opens_on">Trend opens on</string>
+    <string name="pref_activity_on_cards">Activity on cards</string>
+    <string name="pref_view_switcher">View switcher</string>
+    <string name="pref_connect_days">Connect the days</string>
+    <string name="pref_last_12_months">Last 12 months</string>
+    <string name="pref_completed_last">Under-limit last</string>
+    <string name="pref_pause_tracking">Pause tracking (Vacation)</string>
+    <string name="pref_only_with_limits">Only apps with limits</string>
+    <string name="pref_hide_under_limit">Hide under-limit apps</string>
+    <string name="pref_open_past_days_first">Open past days first</string>
+    <string name="pref_section_features">Features</string>
+    <string name="pref_focus">Focus</string>
+    <string name="pref_focus_goal">Focus Time</string>
+    <string name="pref_focus_timer_desc">Choose your default focus duration (up to 6h), or set to Off.</string>
+    <string name="pref_custom_hours_label">Hours</string>
+    <string name="pref_custom_minutes_label">Minutes</string>
+    <string name="pref_custom_duration_label">Custom duration</string>
+    <string name="pref_decrease_hours">Decrease hours</string>
+    <string name="pref_increase_hours">Increase hours</string>
+    <string name="pref_decrease_minutes">Decrease minutes</string>
+    <string name="pref_increase_minutes">Increase minutes</string>
+    <string name="focus_custom_pill">Custom</string>
+    <string name="pref_swipe_cards">Swipe app cards</string>
+    <string name="pref_progress_on_trend">Progress on Trend</string>
+    <string name="pref_week_strip">Week strip</string>
+    <string name="pref_quiet_once_done">Quiet once under limit</string>
+    <string name="pref_quotes">Quotes</string>
+    <string name="pref_quotes_custom">Custom</string>
+    <string name="pref_quotes_on">On</string>
+    <string name="pref_quotes_show_toggle">Show daily quote</string>
+    <string name="pref_quotes_custom_label">Custom quote</string>
+    <string name="pref_quotes_custom_hint">Write a personal reminder…</string>
+    <string name="pref_quotes_use_default">Use rotating quotes</string>
+    <string name="pref_app_lock">App lock</string>
+
+    <!-- Data Subpage -->
+    <string name="data_subpage_subtitle">Backups, excluded apps and reset</string>
+    <string name="data_import_backup_title">Import backup</string>
+    <string name="data_export_backup_title">Export backup</string>
+    <string name="data_auto_backup_title">Automatic backup</string>
+    <string name="data_clear_progress_title">Clear progress</string>
+    <string name="data_clear_progress_desc">Clears daily screen-time history and planned block check-ins while keeping your island, limits and preferences.</string>
+    <string name="data_clear_progress_action">Clear progress</string>
+    <string name="data_clear_progress_done">Progress history cleared.</string>
+    <string name="data_erase_all_title">Erase all data</string>
+    <string name="data_auto_backup_last">Last local backup: %1$s</string>
+    <string name="data_auto_backup_desc">Saves up to 7 offline JSON backups in Downloads/Build/auto on this device. Never uploaded anywhere.</string>
+    <string name="data_auto_backup_now">Back up now</string>
+    <string name="data_auto_backup_done">Local backup saved.</string>
+    <string name="data_auto_backup_restore">Restore latest</string>
+
+    <!-- Privacy Subpage -->
+    <string name="privacy_subpage_subtitle">On-device permissions, lock and local storage</string>
+    <string name="privacy_app_lock_desc">Lock with fingerprint, face, or device PIN</string>
+    <string name="privacy_usage_title">Usage access</string>
+    <string name="privacy_usage_desc">Reads screen time locally without internet</string>
+    <string name="privacy_status_granted">Granted</string>
+    <string name="privacy_status_off">Off</string>
+    <string name="privacy_local_storage_title">Stored only on this device</string>
+    <string name="privacy_stat_days">Days</string>
+    <string name="privacy_stat_pieces">Pieces</string>
+    <string name="privacy_stat_limits">Limits</string>
+    <string name="privacy_stat_blocks">Blocks</string>
+    <string name="privacy_footer_heading">Zero cloud. Zero tracking.</string>
+    <string name="privacy_footer_body">Build has no internet permission, no accounts, no analytics, and Android cloud backup is disabled. Everything lives privately on your phone.</string>
+
+    <!-- About Subpage -->
+    <string name="about_typewriter_headline">Quiet habits, built one calm day at a time.</string>
+    <string name="about_typewriter_story">Build began with a simple idea: screen-time tools shouldn\'t scold you or harvest your data. Stay mindful, bank calm energy, and shape a peaceful island entirely offline.</string>
+    <string name="about_share_text">Build — a 100% offline screen-time tracker and cozy isometric island builder made by Tysence.</string>
+    <string name="about_licenses_short">Licenses</string>
+    <string name="about_share_button">Share</string>
+    <string name="about_made_by_prefix">Made with ☕ by</string>
+    <string name="about_maker_name">@Tysence</string>
+    <string name="about_version_short">v12.5.0</string>
+    <string name="about_license_footer">© Tysence. Build is 100% offline with zero tracking. Includes Mykonos Island Voxels by boona13 (MIT). Tap to read licenses.</string>
+
+    <!-- Minimal Style -->
+    <string name="minimal_menu_more">More options</string>
+    <string name="minimal_other_apps_count">Other apps (%1$d)</string>
+    <string name="minimal_view_compact">Compact 5-day view</string>
+    <string name="minimal_view_grid">Grid view</string>
+    <string name="minimal_view_detailed">Detailed trend view</string>
+    <string name="minimal_footer_brand">BUILD</string>
+    <string name="minimal_footer_tagline">Made with ☕ by Tysence</string>
+    <string name="app_style_subtitle">Choose how the whole app looks and feels.</string>
+
+    <!-- App Icon Colour -->
+    <string name="appearance_app_icon_color">App icon colour</string>
+    <string name="appearance_app_icon_color_subtitle">Choose whether the launcher icon stays default or matches your accent color.</string>
+    <string name="app_icon_color_default">Default</string>
+    <string name="app_icon_color_default_desc">Keep the default lavender Build app icon</string>
+    <string name="app_icon_color_follow_accent">Follow accent color</string>
+    <string name="app_icon_color_follow_accent_desc">Change the app icon to match your selected accent color</string>
+
+    <!-- Vacation Mode Lock & Daily-Limit Guard -->
+    <string name="vacation_over_limit_toast">You\'ve used %1$d%% of today\'s limit. Vacation can start at 50%% or less.</string>
+    <string name="vacation_locked_toast">Vacation is locked until %1$s.</string>
+    <string name="vacation_confirm_message">Start vacation? It can\'t be undone until %1$s. Your streak is protected, but you earn no coins or energy and daily app limits stop blocking.</string>
+    <string name="vacation_confirm_start">Start vacation</string>
+    <string name="vacation_confirm_cancel">Cancel</string>
+    <string name="blocked_daily_limit_title">Daily limit reached for %1$s</string>
+    <string name="blocked_app_title">%1$s Blocked</string>
+    <string name="blocked_home_button">Home</string>
+    <string name="trend_fab_daily_limit_title">Daily app limit</string>
+    <string name="trend_fab_daily_limit_subtitle">Set a daily time limit for an app</string>
+    <string name="trend_fab_block_app_title">Block app</string>
+    <string name="trend_fab_block_app_subtitle">Block an app completely</string>
+    <string name="trend_fab_block_app_active_subtitle">%1$d blocked</string>
+    <string name="block_app_sheet_title">Block apps</string>
+    <string name="block_app_sheet_subtitle">Completely block apps so opening them shows a block screen until you unblock them.</string>
+    <string name="block_app_status_blocked">Blocked</string>
+    <string name="block_app_action_block">Block</string>
+    <string name="block_app_action_unblock">Unblock</string>
+    <string name="guard_accessibility_description">Build only sees which app is in front. It never reads your screen.</string>
+    <string name="guard_permission_card_title">Enable app protection</string>
+    <string name="guard_permission_card_cta">Open Accessibility Settings</string>
+    <string name="focus_bounce_toast">Focus in progress, %1$s left</string>
+
+    <!-- Express Statistics, Focus Stats & Session History -->
+    <string name="stats_vs_previous_pos">+%1$d%% vs previous</string>
+    <string name="stats_vs_previous_neg">%1$d%% vs previous</string>
+    <string name="stats_vs_previous_same">Same as previous</string>
+    <string name="stats_times_completed">Times completed</string>
+    <string name="stats_all_time">All time</string>
+    <string name="stats_streaks_section">Streaks</string>
+    <string name="stats_perfect_day_streak">Perfect day streak</string>
+    <string name="stats_completions_section">Completions</string>
+    <string name="stats_completions_label">Completions</string>
+    <string name="stats_per_week">Per week</string>
+    <string name="stats_perfect_days">Perfect days</string>
+    <string name="stats_active_days">Active days</string>
+    <string name="stats_completion_rate">Completion rate</string>
+    <string name="stats_best_month">Best month</string>
+    <string name="stats_focus_section">Focus</string>
+    <string name="stats_focus_time">Focus time</string>
+    <string name="stats_focus_sessions">Sessions</string>
+    <string name="stats_express_activity_title">Activity</string>
+    <string name="stats_completions_per_month">Completions / Month</string>
+    <string name="stats_most_consistent_title">When are you most consistent?</string>
+    <string name="stats_streak_evolution">Streak evolution</string>
+    <string name="stats_streak_avg">Avg %1$d</string>
+    <string name="stats_completion_time">Completion time</string>
+    <string name="stats_completion_time_empty">Complete focus sessions to see your best hours</string>
+    <string name="stats_time_morning">Morning</string>
+    <string name="stats_time_afternoon">Afternoon</string>
+    <string name="stats_time_evening">Evening</string>
+    <string name="stats_time_night">Night</string>
+
+    <!-- Focus Stats Subpage -->
+    <string name="focus_stats_title">Focus stats</string>
+    <string name="focus_stats_total">Total</string>
+    <string name="focus_stats_today">Today</string>
+    <string name="focus_stats_sessions">Sessions</string>
+    <string name="focus_stats_average_session">Average session</string>
+    <string name="focus_stats_week">Week</string>
+    <string name="focus_stats_month">Month</string>
+    <string name="focus_stats_streak">Focus streak</string>
+    <string name="focus_stats_streak_days_one">%1$d day</string>
+    <string name="focus_stats_streak_days_many">%1$d days</string>
+    <string name="focus_stats_range_week">Week</string>
+    <string name="focus_stats_range_month">Month</string>
+    <string name="focus_stats_range_year">Year</string>
+    <string name="focus_stats_this_week">This week</string>
+    <string name="focus_stats_this_month">This month</string>
+    <string name="focus_stats_this_year">This year</string>
+    <string name="focus_stats_no_sessions">No sessions</string>
+    <string name="focus_stats_period_summary_one">%1$s · 1 session</string>
+    <string name="focus_stats_period_summary_many">%1$s · %2$d sessions</string>
+    <string name="focus_stats_vs_prev_pos">+%1$d%% vs the previous period</string>
+    <string name="focus_stats_vs_prev_neg">%1$d%% vs the previous period</string>
+    <string name="focus_stats_vs_prev_same">0%% vs the previous period</string>
+    <string name="focus_stats_vs_prev_none">No previous period data</string>
+    <string name="focus_stats_activity_title">Focus activity</string>
+    <string name="focus_stats_prev_period">Previous period</string>
+    <string name="focus_stats_next_period">Next period</string>
+    <string name="focus_stats_open_cd">Open focus stats</string>
+
+    <!-- Session History Subpage -->
+    <string name="session_history_title">Session history</string>
+    <string name="session_history_open_cd">Open session history</string>
+    <string name="session_history_filter_all">All</string>
+    <string name="session_history_filter_completed">Completed</string>
+    <string name="session_history_filter_stopped">Stopped early</string>
+    <string name="session_history_status_completed">Completed</string>
+    <string name="session_history_status_stopped">Stopped early</string>
+    <string name="session_history_empty_title">No focus sessions yet</string>
+    <string name="session_history_empty_subtitle">Start a focus timer from Plan to record your sessions here.</string>
+    <string name="session_history_delete_cd">Delete session</string>
+    <string name="session_history_today">Today</string>
+    <string name="session_history_yesterday">Yesterday</string>
+
+    <!-- Classic Statistics Additions -->
+    <string name="stats_perfect_day_streak_upper">PERFECT DAY STREAK</string>
+    <string name="stats_perfect_day_cta_start">Today you can start a new streak</string>
+    <string name="stats_perfect_day_cta_one">1 perfect day — keep it going</string>
+    <string name="stats_perfect_day_cta_many">%1$d perfect days in a row</string>
+    <string name="stats_ranking_title">Ranking</string>
+    <string name="stats_overview_upper">OVERVIEW</string>
+    <string name="stats_breakdown_empty">Track daily screen time to see your top apps breakdown</string>
+
+    <!-- Minimal Statistics & Unified History Additions -->
+    <string name="session_history_short_title">History</string>
+    <string name="session_history_add_cd">Start focus session</string>
+    <string name="session_history_day_summary_one">1 session · %1$s</string>
+    <string name="session_history_day_summary_many">%1$d sessions · %2$s</string>
+    <string name="session_history_planned_min">%1$d min</string>
+    <string name="session_history_delete_confirm_title">Delete session?</string>
+    <string name="session_history_delete_confirm_body">Remove %1$s (%2$s) from your focus history?</string>
+    <string name="stats_minimal_per_week_sub">%1$s per week</string>
+    <string name="stats_minimal_consistency_sub_pos">%1$s · +%2$d%%</string>
+    <string name="stats_minimal_consistency_sub_neg">%1$s · %2$d%%</string>
+    <string name="stats_minimal_consistency_sub_same">%1$s · 0%%</string>
+    <string name="stats_by_app_title">By app</string>
+
+    <!-- Trend Screen Apps Toggle -->
+    <string name="trend_show_apps_cd">Show screen-time apps</string>
+    <string name="trend_hide_apps_cd">Hide screen-time apps</string>
+
+    <!-- Onboarding Required Permissions Gate -->
+    <string name="onboarding_permissions_title">Required permissions</string>
+    <string name="onboarding_perm_usage_title">Usage Access</string>
+    <string name="onboarding_perm_usage_desc">Reads daily screen time locally so Build can track your goal and exclude essential apps.</string>
+    <string name="onboarding_perm_accessibility_title">App Protection</string>
+    <string name="onboarding_perm_accessibility_desc">Only checks which app is in front to enforce daily limits and focus timers. Never reads your screen.</string>
+    <string name="onboarding_perm_status_required">Required</string>
+    <string name="onboarding_perm_status_granted">Enabled</string>
+    <string name="onboarding_perm_enable_cta">Enable</string>
+    <string name="onboarding_permissions_required_hint">Turn on both permissions above to enter Build.</string>
+
+    <!-- Profile Photo & Picker Errors -->
+    <string name="profile_photo_error_unreadable">Couldn\'t use that photo. Try another one.</string>
+    <string name="profile_photo_error_too_large">That image is too large to process. Try another one.</string>
+    <string name="profile_photo_error_io">Couldn\'t save the photo. Try again.</string>
+    <string name="picker_unavailable_error">No compatible file or photo picker is available on this device.</string>
+    <string name="cd_island_compass">Island compass, facing %1$s. Tap to rotate, hold to reset.</string>
+
+    <!-- Plan Notes & Thought of the Day -->
+    <string name="plan_notes_button">Notes</string>
+    <string name="notes_screen_title">Notes</string>
+    <string name="notes_today_chip">Today</string>
+    <string name="notes_prev_week_cd">Previous week</string>
+    <string name="notes_next_week_cd">Next week</string>
+    <string name="thought_of_day_title">Thought of the day</string>
+    <string name="thought_of_day_placeholder">Write your thought for this day…</string>
+    <string name="thought_of_day_write_cta">Write</string>
+    <string name="thought_of_day_edit_cd">Edit thought of the day</string>
+    <string name="thought_of_day_delete_cd">Delete thought of the day</string>
+    <string name="notes_section_title">Notes</string>
+    <string name="notes_add_button">Add note</string>
+    <string name="notes_filter_all">All</string>
+    <string name="notes_empty_title">No notes yet</string>
+    <string name="notes_empty_subtitle">Capture ideas, plans, or reflections anytime.</string>
+    <string name="notes_delete_cd">Delete note</string>
+    <string name="notes_photo_preview_cd">Attached note photo</string>
+    <string name="notes_photo_remove_cd">Remove photo</string>
+    <string name="notes_photo_limit_reached">You can attach up to 4 photos per note.</string>
+
+    <!-- Add / Edit Note Screen -->
+    <string name="add_note_title">Add note</string>
+    <string name="edit_note_title">Edit note</string>
+    <string name="add_note_type_label">Type</string>
+    <string name="add_note_type_note">Note</string>
+    <string name="add_note_type_planned">Planned</string>
+    <string name="add_note_type_completed">Completed</string>
+    <string name="add_note_notes_label">Notes</string>
+    <string name="add_note_notes_placeholder">Write your note...</string>
+    <string name="add_note_photos_label">Photos</string>
+    <string name="add_note_camera">Camera</string>
+    <string name="add_note_gallery">Gallery</string>
+    <string name="add_note_time_label">Time (optional)</string>
+    <string name="add_note_time_placeholder">Time (optional)</string>
+    <string name="add_note_time_picker_title">Select time</string>
+    <string name="add_note_clear_time_cd">Clear time</string>
+    <string name="add_note_save">Save</string>
+
+    <!-- Home-Screen Widgets & Customization -->
+    <string name="appearance_widgets_title">Widgets</string>
+    <string name="appearance_widgets_subtitle">Home-screen widgets for Build</string>
+    <string name="appearance_widgets_row_subtitle">Daily Progress, Focus Time &amp; Activity grid</string>
+    <string name="widget_daily_progress_title">Daily Progress</string>
+    <string name="widget_daily_progress_desc">Today\'s screen time and progress toward your daily limit.</string>
+    <string name="widget_focus_time_title">Focus Time</string>
+    <string name="widget_focus_time_desc">Quick Focus shortcut with today, week, month &amp; streak chart.</string>
+    <string name="widget_daily_activity_title">Daily Progress Activity</string>
+    <string name="widget_daily_activity_desc">Contribution grid showing daily completion of your daily limit.</string>
+    <string name="widget_activity_card_title">Activity</string>
+    <string name="widget_loading_label">Loading widget…</string>
+    <string name="widget_error_fallback_message">Tap to open Build</string>
+    <string name="widget_refresh_cd">Refresh widget</string>
+    <string name="widget_start_focus_cd">Start Focus Time</string>
+    <string name="widget_of_daily_limit">of %1$s limit</string>
+    <string name="widget_remaining_today">%1$s remaining</string>
+    <string name="widget_over_limit_by">Over by %1$s</string>
+    <string name="widget_status_vacation">Vacation mode</string>
+    <string name="widget_focus_today">Focus today</string>
+    <string name="widget_focus_week_row">Week  %1$s</string>
+    <string name="widget_focus_month_row">Month  %1$s</string>
+    <string name="widget_streak_days">Streak days</string>
+    <string name="widget_action_customize">Customize</string>
+    <string name="widget_action_add_to_home">Add to home</string>
+    <string name="widget_pin_manual_hint">Long-press your home screen, tap Widgets, and pick Build.</string>
+    <string name="widgets_footer_hint">Changes saved here update all active Build widgets on your home screen automatically. Everything runs 100% offline.</string>
+    <string name="widget_customize_title">Customize widget</string>
+    <string name="widget_section_content">Content</string>
+    <string name="widget_style_classic">Classic</string>
+    <string name="widget_style_card">Card</string>
+    <string name="widget_section_show_activity_of">Show activity of</string>
+    <string name="widget_filter_daily_limit">Daily limit</string>
+    <string name="widget_filter_perfect_days">Perfect days</string>
+    <string name="widget_filter_focus_sessions">Focus sessions</string>
+    <string name="widget_filter_all_calm_days">All calm days</string>
+    <string name="widget_section_focus_filter">Show focus of</string>
+    <string name="widget_focus_all_sessions">All focus sessions</string>
+    <string name="widget_dot_color_label">Dot color</string>
+    <string name="widget_accent_color_label">Accent color</string>
+    <string name="widget_section_background">Background</string>
+    <string name="widget_bg_mode_color">Color</string>
+    <string name="widget_bg_mode_image">Image</string>
+    <string name="widget_custom_color">Custom color</string>
+    <string name="widget_choose_image">Choose image</string>
+    <string name="widget_remove_image">Remove image</string>
+    <string name="widget_follow_system_theme">Follow system theme</string>
+    <string name="widget_opacity_label">Opacity</string>
+    <string name="widget_section_border">Border</string>
+    <string name="widget_reset_to_default">Reset to default</string>
+    <string name="widget_saved_toast">Widget updated</string>
+    <string name="widget_reset_toast">Widget reset to default</string>
+    <string name="widget_color_hue">Hue</string>
+    <string name="widget_color_saturation">Saturation</string>
+    <string name="widget_color_brightness">Brightness</string>
+    <string name="widget_save">Save</string>
+
+    <!-- Focus Time: Flowtime, Quotes, Backgrounds & Timer Styles -->
+    <string name="focus_flowtime_bounce_toast">Focus in progress · %1$s</string>
+    <string name="focus_mode_timer">Timer</string>
+    <string name="focus_mode_flowtime">Flowtime</string>
+    <string name="focus_flowtime_no_limit">No time limit</string>
+    <string name="focus_flowtime_desc">No goal and no alarm. The clock counts up and you stop when you feel done.</string>
+    <string name="focus_start_flowtime_cta">Start session · Flowtime</string>
+    <string name="focus_flowtime_running_label">Flowtime</string>
+    <string name="focus_options_cd">Focus options</string>
+    <string name="focus_options_background">Background</string>
+    <string name="focus_options_timer_style">Timer style</string>
+    <string name="focus_bg_default">Default</string>
+    <string name="focus_bg_night_city">Night City</string>
+    <string name="focus_bg_forest_cabin">Forest Cabin</string>
+    <string name="focus_bg_custom">Custom</string>
+    <string name="focus_bg_pick_gallery_cd">Add custom background from gallery</string>
+    <string name="focus_style_circle">Circle</string>
+    <string name="focus_style_flip">Flip</string>
+    <string name="focus_style_dots">Dots</string>
+    <string name="focus_style_simple">Simple</string>
+    <string name="focus_quote_edit_title">Focus quote</string>
+    <string name="focus_quote_placeholder">No distractions, just focus.</string>
+    <string name="focus_quote_save">Save</string>
+    <string name="focus_quote_reset">Reset</string>
+    <string name="focus_quote_edit_cd">Edit focus quote</string>
+    <string name="focus_exit_confirm_message">Are you sure to risk exit focus?</string>
+    <string name="focus_exit_confirm_no">No</string>
+    <string name="focus_exit_confirm_stop">Stop</string>
+    <string name="focus_flowtime_lock_active_note">Phone stays locked until you stop the session or unlock to end it.</string>
+
+    <!-- Custom Reminder -->
+    <string name="settings_custom_notifications_row">Custom Reminder</string>
+    <string name="settings_custom_notifications_subtitle">Time &amp; screen-time reminders</string>
+    <string name="settings_custom_notifications_active_count">%1$d active</string>
+    <string name="custom_notifications_channel_name">Custom Reminder</string>
+    <string name="custom_notifications_channel_desc">Offline time-based and screen-time reminders created in Build.</string>
+    <string name="custom_notifications_title">Custom Reminder</string>
+    <string name="custom_notifications_subtitle">Create offline time-based reminders and daily screen-time alerts.</string>
+    <string name="custom_notifications_empty_title">No custom reminders yet</string>
+    <string name="custom_notifications_empty_desc">Set up scheduled check-ins or get notified whenever your daily screen time reaches a threshold.</string>
+    <string name="custom_notifications_create_cta">Create reminder</string>
+    <string name="custom_notifications_new_cta">New reminder</string>
+    <string name="custom_notifications_editor_create_title">New reminder</string>
+    <string name="custom_notifications_editor_edit_title">Edit reminder</string>
+    <string name="custom_notifications_type_label">Reminder type</string>
+    <string name="custom_notifications_type_time">Time-based</string>
+    <string name="custom_notifications_type_screen_time">Screen time</string>
+    <string name="custom_notifications_title_label">Reminder title</string>
+    <string name="custom_notifications_title_placeholder">e.g. Take a mindful pause</string>
+    <string name="custom_notifications_message_label">Message</string>
+    <string name="custom_notifications_message_placeholder">e.g. Step away from your screen for a few minutes.</string>
+    <string name="custom_notifications_time_label">Schedule time</string>
+    <string name="custom_notifications_repeat_label">Repeat</string>
+    <string name="custom_notifications_repeat_once">Once</string>
+    <string name="custom_notifications_repeat_daily">Daily</string>
+    <string name="custom_notifications_repeat_weekdays">Weekdays</string>
+    <string name="custom_notifications_select_days_label">Select days</string>
+    <string name="custom_notifications_threshold_label">Screen-time threshold</string>
+    <string name="custom_notifications_threshold_desc">Triggers once per day when your counted screen time reaches this duration. Excluded apps stay excluded.</string>
+    <string name="custom_notifications_trigger_screen_time">At %1$s screen time</string>
+    <string name="custom_notifications_trigger_time_format">%1$s · %2$s</string>
+    <string name="custom_notifications_status_enabled">Enabled</string>
+    <string name="custom_notifications_status_disabled">Disabled</string>
+    <string name="custom_notifications_action_edit">Edit</string>
+    <string name="custom_notifications_action_delete">Delete</string>
+    <string name="custom_notifications_delete_title">Delete reminder?</string>
+    <string name="custom_notifications_delete_message">This will permanently remove \"%1$s\" and cancel its schedule.</string>
+    <string name="custom_notifications_delete_confirm">Delete</string>
+    <string name="custom_notifications_permission_title">Notifications are turned off</string>
+    <string name="custom_notifications_permission_desc">Allow Build to post notifications so your custom reminders can alert you even when the app is closed.</string>
+    <string name="custom_notifications_permission_allow">Allow notifications</string>
+    <string name="custom_notifications_permission_settings">Open settings</string>
+    <string name="custom_notifications_usage_title">Usage access needed for screen-time alerts</string>
+    <string name="custom_notifications_usage_desc">Grant Usage Access so Build can monitor your daily screen time and trigger threshold alerts.</string>
+    <string name="custom_notifications_usage_cta">Grant access</string>
+    <string name="custom_notifications_error_empty_title">Please enter a reminder title.</string>
+    <string name="custom_notifications_error_empty_message">Please enter a reminder message.</string>
+    <string name="custom_notifications_error_no_weekdays">Choose at least one weekday.</string>
+    <string name="custom_notifications_error_invalid_threshold">Choose a valid screen-time duration.</string>
+    <string name="custom_notifications_day_mon_short">Mon</string>
+    <string name="custom_notifications_day_tue_short">Tue</string>
+    <string name="custom_notifications_day_wed_short">Wed</string>
+    <string name="custom_notifications_day_thu_short">Thu</string>
+    <string name="custom_notifications_day_fri_short">Fri</string>
+    <string name="custom_notifications_day_sat_short">Sat</string>
+    <string name="custom_notifications_day_sun_short">Sun</string>
+    <string name="custom_notifications_day_mon_letter">M</string>
+    <string name="custom_notifications_day_tue_letter">T</string>
+    <string name="custom_notifications_day_wed_letter">W</string>
+    <string name="custom_notifications_day_thu_letter">T</string>
+    <string name="custom_notifications_day_fri_letter">F</string>
+    <string name="custom_notifications_day_sat_letter">S</string>
+    <string name="custom_notifications_day_sun_letter">S</string>
+    <string name="custom_notifications_hour_label">Hour</string>
+    <string name="custom_notifications_minute_label">Minute</string>
+    <string name="custom_notifications_am">AM</string>
+    <string name="custom_notifications_pm">PM</string>
+    <string name="custom_notifications_summary_total">%1$d saved</string>
+    <string name="toggle_off">Off</string>
+    <string name="toggle_on">On</string>
+
+    <!-- Native Widget Picker Preview Sample Strings (fixed sample data only) -->
+    <string name="widget_preview_daily_progress_used">2h 14m</string>
+    <string name="widget_preview_daily_progress_limit">of 3h limit</string>
+    <string name="widget_preview_daily_progress_remaining">46m remaining</string>
+    <string name="widget_preview_daily_progress_pct">74%</string>
+    <string name="widget_preview_month_sep">Sep</string>
+    <string name="widget_preview_month_oct">Oct</string>
+    <string name="widget_preview_month_nov">Nov</string>
+    <string name="widget_preview_month_dec">Dec</string>
+    <string name="widget_preview_focus_today_value">2h 35m</string>
+    <string name="widget_preview_focus_week_value">Week  12h 40m</string>
+    <string name="widget_preview_focus_month_value">Month  48h 20m</string>
+    <string name="widget_preview_focus_streak_value">7</string>
+</resources>

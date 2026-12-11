@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_focus_time_desc"
+    android:initialLayout="@layout/widget_initial_loading"
+    android:minHeight="@dimen/widget_focus_time_min_height"
+    android:minResizeHeight="@dimen/widget_focus_time_min_resize_height"
+    android:minResizeWidth="@dimen/widget_focus_time_min_resize_width"
+    android:minWidth="@dimen/widget_focus_time_min_width"
+    android:previewImage="@drawable/widget_preview_focus_time"
+    android:previewLayout="@layout/widget_preview_focus_time"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

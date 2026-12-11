@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Daily Progress widget dimensions -->
+    <dimen name="widget_daily_progress_min_width">180dp</dimen>
+    <dimen name="widget_daily_progress_min_height">110dp</dimen>
+    <dimen name="widget_daily_progress_min_resize_width">140dp</dimen>
+    <dimen name="widget_daily_progress_min_resize_height">90dp</dimen>
+
+    <!-- Focus Time widget dimensions -->
+    <dimen name="widget_focus_time_min_width">250dp</dimen>
+    <dimen name="widget_focus_time_min_height">130dp</dimen>
+    <dimen name="widget_focus_time_min_resize_width">210dp</dimen>
+    <dimen name="widget_focus_time_min_resize_height">110dp</dimen>
+
+    <!-- Daily Progress Activity (GitHub-style grid) widget dimensions -->
+    <dimen name="widget_daily_activity_min_width">250dp</dimen>
+    <dimen name="widget_daily_activity_min_height">120dp</dimen>
+    <dimen name="widget_daily_activity_min_resize_width">210dp</dimen>
+    <dimen name="widget_daily_activity_min_resize_height">100dp</dimen>
+</resources>

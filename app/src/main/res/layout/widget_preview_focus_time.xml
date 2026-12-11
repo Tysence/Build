@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg_focus"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="12dp">
+
+    <!-- Left column: Hero today focus + week / month / session label -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_preview_focus_today_value"
+            android:textColor="#FFF5F5F7"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="@string/widget_focus_today"
+            android:textColor="#FFF5F5F7"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/widget_preview_focus_week_value"
+            android:textColor="#FFB5B7C2"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/widget_preview_focus_month_value"
+            android:textColor="#FFB5B7C2"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/focus_default_session_name"
+            android:textColor="#FFB5B7C2"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Right column: Streak days + play shortcut + 7-day vertical bar chart -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="10dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/widget_preview_focus_streak_value"
+                    android:textColor="#FFF5F5F7"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="@string/widget_streak_days"
+                    android:textColor="#FFF5F5F7"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/widget_preview_play_circle">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/widget_start_focus_cd"
+                    android:src="@drawable/ic_widget_play"
+                    android:tint="#FFF5F5F7" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <!-- Day 1: T -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal|bottom"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="10dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/widget_preview_focus_bar_track">
+
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="bottom"
+                        android:background="@drawable/widget_preview_focus_bar_fill"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/custom_notifications_day_thu_letter"
+                    android:textColor="#FFB5B7C2"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- Day 2: F -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal|bottom"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="10dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/widget_preview_focus_bar_track">
+
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="34dp"
+                        android:layout_gravity="bottom"
+                        android:background="@drawable/widget_preview_focus_bar_fill"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/custom_notifications_day_fri_letter"
+                    android:textColor="#FFB5B7C2"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- Day 3: S -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal|bottom"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="10dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/widget_preview_focus_bar_track">
+
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="bottom"
+                        android:background="@drawable/widget_preview_focus_bar_fill"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/custom_notifications_day_sat_letter"
+                    android:textColor="#FFB5B7C2"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- Day 4: S -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal|bottom"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="10dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/widget_preview_focus_bar_track">
+
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="bottom"
+                        android:background="@drawable/widget_preview_focus_bar_fill"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/custom_notifications_day_sun_letter"
+                    android:textColor="#FFB5B7C2"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- Day 5: M -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal|bottom"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="10dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/widget_preview_focus_bar_track">
+
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="40dp"
+                        android:layout_gravity="bottom"
+                        android:background="@drawable/widget_preview_focus_bar_fill"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/custom_notifications_day_mon_letter"
+                    android:textColor="#FFB5B7C2"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- Day 6: T -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal|bottom"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="10dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/widget_preview_focus_bar_track">
+
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="46dp"
+                        android:layout_gravity="bottom"
+                        android:background="@drawable/widget_preview_focus_bar_fill"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/custom_notifications_day_tue_letter"
+                    android:textColor="#FFB5B7C2"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- Day 7: W (Today) -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal|bottom"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:layout_width="10dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/widget_preview_focus_bar_track">
+
+                    <ImageView
+                        android:layout_width="10dp"
+                        android:layout_height="35dp"
+                        android:layout_gravity="bottom"
+                        android:background="@drawable/widget_preview_focus_bar_fill"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:maxLines="1"
+                    android:text="@string/custom_notifications_day_wed_letter"
+                    android:textColor="#FFF5F5F7"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

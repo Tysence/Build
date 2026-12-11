@@ -1,0 +1,6 @@
+{
+  "name": "Build",
+  "description": "A calm, 100% offline screen-time app where using your phone less slowly grows a cozy isometric voxel island.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
