@@ -151,3 +151,38 @@ Build is architected to keep your habits, notes, and usage history on your devic
    git clone <repository-url>
    cd <repository-folder>
    
+2. Installation Guide
+
+Since Build is distributed outside the Google Play Store, Android may display additional security warnings during installation.
+
+1. Download the APK
+
+- Open the "Build Releases" (YOUR_RELEASES_LINK) page.
+- Download the latest APK.
+- Open the downloaded file.
+
+2. Allow Installation
+
+- If prompted, allow your browser or file manager to install unknown apps.
+- Return to the installer and tap Install.
+
+3. Allow Restricted Settings (Required for certain features)
+
+Android may restrict Accessibility access for sideloaded applications.
+
+1. Open Settings → Apps → Build.
+2. Tap the three-dot menu (⋮).
+3. Select Allow restricted settings.
+4. Confirm the action.
+5. Return to Build and enable the required Accessibility permission.
+
+4. Permissions
+
+Depending on the features you use, Build may request:
+
+- Usage Access
+- Accessibility Access
+- Notification Permission
+- Other relevant Android permissions
+
+Security Notice: Keep Google Play Protect and Advanced Protection enabled. Do not disable device-wide security protections to install Build. Only install APKs obtained from the official repository.
