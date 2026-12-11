@@ -71,7 +71,7 @@ Most digital wellbeing tools stop at restriction—telling you what you used too
 
 <div align="center">
 
-![Build Application Showcase — Trend, Focus Lock, and Plan](README-assets/app-showcase.png)
+![Build Application Showcase — Trend, Focus Lock, and Plan](README-assets/1796984198880.png)
 
 *Left to right: **Trend** daily screen-time overview (Express style), active **Flowtime Focus Lock**, and the **Plan** 6-week calendar with daily to-dos. All statistics, dates, and entries shown are fictional demonstration data.*
 
@@ -81,7 +81,7 @@ Most digital wellbeing tools stop at restriction—telling you what you used too
 
 <div align="center">
 
-![Build Feature Showcase — Focus Timer, Widgets, Custom Reminders, and Statistics](README-assets/features.png)
+![Build Feature Showcase — Focus Timer, Widgets, Custom Reminders, and Statistics](README-assets/1796984209246.png)
 
 *Core capabilities up close: Focus Timer & Flowtime dial, Jetpack Glance home-screen widgets, offline custom reminder scheduling, and multi-month activity heatmaps. Shown with fictional demonstration data.*
 
@@ -93,9 +93,9 @@ Most digital wellbeing tools stop at restriction—telling you what you used too
 
 <div align="center">
 
-![Build Mykonos Island Showcase](README-assets/island-showcase.png)
+![Build Island Showcase](README-assets/1796984717881.png)
 
-*Build's interactive 16×16 Mykonos voxel island rendered procedurally on-device with OpenGL ES 3.0. Progress values shown are fictional demonstration data.*
+*Build's interactive 16×16 voxel island rendered procedurally on-device with OpenGL ES 3.0. Progress values shown are fictional demonstration data.*
 
 </div>
 
