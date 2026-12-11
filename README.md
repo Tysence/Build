@@ -17,7 +17,6 @@ An offline-first Android application for mindful screen-time tracking, deep focu
 [About](#-about-build) •
 [Key Features](#-key-features) •
 [Showcase](#-application-showcase) •
-[Mykonos Island](#-the-island-experience) •
 [Privacy](#-privacy--offline-first-design) •
 [Installation](#-download--installation) •
 [Roadmap](#-roadmap) •
