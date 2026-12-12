@@ -101,7 +101,7 @@ Most digital wellbeing tools stop at restriction—telling you what you used too
 Your island is a quiet, visual reflection of the time you protect:
 
 - **16×16 Interactive Grid & 6 Expansion Rings:** Start small and expand outward ring by ring as you stay under your daily limits and complete focus sessions.
-- **25-Item Mykonos Catalog:** Place whitewashed Mediterranean structures, coastal pieces, and foliage with footprint validation, land/sea placement rules, item refunds, and progression levels.
+- **25-Item Catalog:** Place whitewashed Mediterranean structures, coastal pieces, and foliage with footprint validation, land/sea placement rules, item refunds, and progression levels.
 - **Procedural 3D OpenGL ES 3.0 Renderer:** Renders procedural Kotlin voxel geometry on a persistent `GLSurfaceView` with dynamic shadows, animated water, instanced foliage, dynamic quality tiers, weather states, and time-of-day lighting.
 - **Motion-Respectful Polish:** Subtle 2D Compose ambient effects (orbiting birds, dust, coins, and level-up cues) are delta-time driven, pause immediately when you leave the screen, and automatically respect Android's **Reduce Motion** preference.
 
@@ -111,7 +111,7 @@ Your island is a quiet, visual reflection of the time you protect:
 
 1. **Set Your Baseline** — Define your daily screen-time goal, choose your logical day start hour, and configure per-app limits or exclusions.
 2. **Stay Present or Focus** — Track your screen-time trend throughout the day, organize tasks in **Plan**, or launch a **Timer / Flowtime** session with optional **Focus Lock**.
-3. **Earn & Expand** — Staying within your boundaries and completing sessions rewards progress toward expanding and decorating your 16×16 **Mykonos Island**.
+3. **Earn & Expand** — Staying within your boundaries and completing sessions rewards progress toward expanding and decorating your 16×16 **Island**.
 4. **Review Patterns** — Use **Statistics**, heatmaps, and home-screen widgets to understand long-term consistency without obsessive micromanagement.
 
 ---
