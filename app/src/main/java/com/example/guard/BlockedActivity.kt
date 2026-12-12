@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -48,7 +49,8 @@ import com.example.ui.theme.LocalIsleDesign
 
 enum class ShieldMode {
     DAILY_LIMIT,
-    APP_BLOCKED;
+    APP_BLOCKED,
+    FOCUSED_CONTENT;
 
     companion object {
         fun fromExtra(raw: String?): ShieldMode =
@@ -57,14 +59,15 @@ enum class ShieldMode {
 }
 
 /**
- * Full-screen shield displayed when a user opens an app that has reached its daily time limit
- * or is completely blocked. Stays reliably on screen until the user taps Home (or presses Back),
- * which takes them directly to their mobile Home screen.
+ * Full-screen shield displayed when a user opens an app that has reached its daily time limit,
+ * is completely blocked, or triggers a Focused Content restriction. Stays reliably on screen
+ * until the user taps Home (or presses Back), which takes them directly to their mobile Home screen.
  */
 class BlockedActivity : ComponentActivity() {
 
     private val blockedAppLabelState = mutableStateOf("")
     private val shieldModeState = mutableStateOf(ShieldMode.DAILY_LIMIT)
+    private val reasonDetailState = mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,6 +127,7 @@ class BlockedActivity : ComponentActivity() {
                                         imageVector = when (mode) {
                                             ShieldMode.DAILY_LIMIT -> Icons.Rounded.HourglassBottom
                                             ShieldMode.APP_BLOCKED -> Icons.Rounded.Block
+                                            ShieldMode.FOCUSED_CONTENT -> Icons.Rounded.FilterCenterFocus
                                         },
                                         contentDescription = null,
                                         tint = cs.primary,
@@ -136,12 +140,24 @@ class BlockedActivity : ComponentActivity() {
                                 text = when (mode) {
                                     ShieldMode.DAILY_LIMIT -> stringResource(R.string.blocked_daily_limit_title, appLabel)
                                     ShieldMode.APP_BLOCKED -> stringResource(R.string.blocked_app_title, appLabel)
+                                    ShieldMode.FOCUSED_CONTENT -> stringResource(R.string.blocked_focused_content_title, appLabel)
                                 },
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                                 color = cs.onBackground,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.testTag("blocked_shield_title")
                             )
+
+                            val reasonDetail = reasonDetailState.value
+                            if (mode == ShieldMode.FOCUSED_CONTENT && reasonDetail.isNotBlank()) {
+                                Text(
+                                    text = reasonDetail,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = cs.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.testTag("blocked_shield_detail")
+                                )
+                            }
 
                             Spacer(modifier = Modifier.height(6.dp))
 
@@ -184,6 +200,7 @@ class BlockedActivity : ComponentActivity() {
         blockedAppLabelState.value = intent?.getStringExtra(EXTRA_APP_LABEL).orEmpty()
             .ifBlank { getString(R.string.app_name) }
         shieldModeState.value = ShieldMode.fromExtra(intent?.getStringExtra(EXTRA_SHIELD_MODE))
+        reasonDetailState.value = intent?.getStringExtra(EXTRA_REASON_DETAIL).orEmpty()
     }
 
     private fun goHomeAndFinish() {
@@ -201,6 +218,7 @@ class BlockedActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_APP_LABEL = "extra_blocked_app_label"
         private const val EXTRA_SHIELD_MODE = "extra_shield_mode"
+        private const val EXTRA_REASON_DETAIL = "extra_reason_detail"
 
         @Volatile
         var lastResumedElapsedMs: Long = 0L
@@ -211,11 +229,15 @@ class BlockedActivity : ComponentActivity() {
         fun createIntent(
             context: Context,
             appLabel: String,
-            mode: ShieldMode = ShieldMode.DAILY_LIMIT
+            mode: ShieldMode = ShieldMode.DAILY_LIMIT,
+            reasonDetail: String = ""
         ): Intent {
             return Intent(context, BlockedActivity::class.java).apply {
                 putExtra(EXTRA_APP_LABEL, appLabel)
                 putExtra(EXTRA_SHIELD_MODE, mode.name)
+                if (reasonDetail.isNotBlank()) {
+                    putExtra(EXTRA_REASON_DETAIL, reasonDetail)
+                }
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or

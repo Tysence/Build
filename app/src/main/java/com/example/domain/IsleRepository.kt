@@ -22,6 +22,8 @@ import com.example.data.local.DailyThoughtEntity
 import com.example.data.local.DailyUsageEntity
 import com.example.data.local.ExcludedAppEntity
 import com.example.data.local.FocusSessionEntity
+import com.example.data.local.FocusedWebsiteEntity
+import com.example.data.local.FocusedYouTubeChannelEntity
 import com.example.data.local.IsleDao
 import com.example.data.local.IsleDatabase
 import com.example.data.local.IslePreferences
@@ -41,6 +43,17 @@ import com.example.data.usage.LiveUsageSweep
 import com.example.data.usage.MidnightScheduler
 import com.example.data.usage.ScreenTimeConfig
 import com.example.data.usage.UsageTracker
+import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentEnvironment
+import com.example.domain.focused.SocialPlatform
+import com.example.domain.focused.SupportedBrowsers
+import com.example.domain.focused.WebsiteListType
+import com.example.domain.focused.WebsiteValidationResult
+import com.example.domain.focused.WebsiteValidator
+import com.example.domain.focused.YouTubeChannelValidator
+import com.example.domain.focused.YouTubeValidationResult
+import com.example.guard.GuardAccessibilityHelper
+import com.example.guard.GuardAccessibilityService
 import com.example.ui.theme.AutoBackupFrequency
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +136,8 @@ class IsleRepository private constructor(
     val dailyThoughtsFlow: Flow<List<DailyThoughtEntity>> = dao.observeDailyThoughts()
     val userNotesFlow: Flow<List<UserNoteEntity>> = dao.observeUserNotes()
     val customNotificationsFlow: Flow<List<CustomNotificationEntity>> = dao.observeCustomNotifications()
+    val focusedYoutubeChannelsFlow: Flow<List<FocusedYouTubeChannelEntity>> = dao.observeFocusedYoutubeChannels()
+    val focusedWebsitesFlow: Flow<List<FocusedWebsiteEntity>> = dao.observeFocusedWebsites()
 
     private val vacationClock: VacationClock = clockOverride ?: AndroidVacationClock(context)
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -1470,8 +1485,16 @@ class IsleRepository private constructor(
             com.example.notifications.CustomNotificationScheduler.cancelAll(context, existingNotifications)
         }
         dao.clearCustomNotifications()
+        dao.clearFocusedYoutubeChannels()
+        dao.clearFocusedWebsites()
         NotePhotoStorage.deleteAllNotePhotos(context)
         preferences.resetEconomyAndProgress(preserveActiveVacation = activeVacation)
+        preferences.setFocusedYoutubeEnabled(false)
+        preferences.setFocusedSocialEnabled(false)
+        preferences.setFocusedInstagramBlockReels(false)
+        preferences.setFocusedFacebookBlockReels(false)
+        preferences.setFocusedSnapchatBlockSpotlight(false)
+        preferences.setFocusedBrowserEnabled(false)
         preferences.setCustomQuote("")
         preferences.clearLastAutoBackup()
         runCatching { BackupStorage.deleteAllAutoBackups(context, backupDirOverride) }
@@ -1492,6 +1515,173 @@ class IsleRepository private constructor(
             )
         }
         ensureStarterIslandSeeded()
+    }
+
+    // ---- Focused Content persistence & device environment detection ----
+
+    suspend fun addFocusedYoutubeChannel(
+        rawInput: String,
+        customDisplayName: String = ""
+    ): YouTubeValidationResult = withContext(Dispatchers.IO) {
+        val existing = dao.getFocusedYoutubeChannelsSnapshot()
+            .map { it.channelIdentifier }
+            .toSet()
+        val result = YouTubeChannelValidator.validate(
+            rawInput = rawInput,
+            customDisplayName = customDisplayName,
+            existingIdentifiers = existing
+        )
+        if (result is YouTubeValidationResult.Valid) {
+            val parsed = result.channel
+            dao.upsertFocusedYoutubeChannel(
+                FocusedYouTubeChannelEntity(
+                    channelIdentifier = parsed.channelIdentifier,
+                    identifierType = parsed.identifierType.name,
+                    displayName = parsed.displayName,
+                    channelUrl = parsed.channelUrl,
+                    createdAtMs = System.currentTimeMillis()
+                )
+            )
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        result
+    }
+
+    suspend fun removeFocusedYoutubeChannel(id: Long) = withContext(Dispatchers.IO) {
+        dao.deleteFocusedYoutubeChannelById(id)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun addFocusedWebsite(
+        rawInput: String,
+        listType: WebsiteListType
+    ): WebsiteValidationResult = withContext(Dispatchers.IO) {
+        val existing = dao.getFocusedWebsitesSnapshot()
+            .filter { it.listTypeEnum == listType }
+            .map { it.domain }
+            .toSet()
+        val result = WebsiteValidator.validate(rawInput = rawInput, existingDomains = existing)
+        if (result is WebsiteValidationResult.Valid) {
+            val now = System.currentTimeMillis()
+            dao.upsertFocusedWebsite(
+                FocusedWebsiteEntity(
+                    domain = result.normalizedDomain,
+                    listType = listType.name,
+                    createdAtMs = now,
+                    updatedAtMs = now
+                )
+            )
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        result
+    }
+
+    suspend fun updateFocusedWebsite(
+        id: Long,
+        rawInput: String,
+        listType: WebsiteListType
+    ): WebsiteValidationResult = withContext(Dispatchers.IO) {
+        val all = dao.getFocusedWebsitesSnapshot()
+        val current = all.firstOrNull { it.id == id }
+        val existing = all
+            .filter { it.id != id && it.listTypeEnum == listType }
+            .map { it.domain }
+            .toSet()
+        val result = WebsiteValidator.validate(rawInput = rawInput, existingDomains = existing)
+        if (result is WebsiteValidationResult.Valid) {
+            val now = System.currentTimeMillis()
+            dao.upsertFocusedWebsite(
+                FocusedWebsiteEntity(
+                    id = id,
+                    domain = result.normalizedDomain,
+                    listType = listType.name,
+                    createdAtMs = current?.createdAtMs ?: now,
+                    updatedAtMs = now
+                )
+            )
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        result
+    }
+
+    suspend fun removeFocusedWebsite(id: Long) = withContext(Dispatchers.IO) {
+        dao.deleteFocusedWebsiteById(id)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedYoutubeEnabled(enabled: Boolean) {
+        preferences.setFocusedYoutubeEnabled(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedYoutubeBlockShorts(enabled: Boolean) {
+        preferences.setFocusedYoutubeBlockShorts(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedYoutubeApprovedChannelsOnly(enabled: Boolean) {
+        preferences.setFocusedYoutubeApprovedChannelsOnly(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedSocialEnabled(enabled: Boolean) {
+        preferences.setFocusedSocialEnabled(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedInstagramBlockReels(enabled: Boolean) {
+        preferences.setFocusedInstagramBlockReels(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedFacebookBlockReels(enabled: Boolean) {
+        preferences.setFocusedFacebookBlockReels(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedSnapchatBlockSpotlight(enabled: Boolean) {
+        preferences.setFocusedSnapchatBlockSpotlight(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedBrowserEnabled(enabled: Boolean) {
+        preferences.setFocusedBrowserEnabled(enabled)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedBrowserMode(mode: BrowserFilterMode) {
+        preferences.setFocusedBrowserMode(mode)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun markFocusedAccessibilityExplained() {
+        preferences.setFocusedAccessibilityExplained(true)
+    }
+
+    suspend fun inspectFocusedContentEnvironment(): FocusedContentEnvironment = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val accEnabled = GuardAccessibilityHelper.isServiceEnabled(context)
+        val accConnected = GuardAccessibilityService.isServiceConnected()
+        val youtubeInstall = SupportedBrowsers.detectPlatformInstall(
+            pm = pm,
+            packageNames = listOf(FocusedContentEnvironment.YOUTUBE_PACKAGE),
+            displayName = "YouTube"
+        )
+        val socialInstalls = SocialPlatform.entries.associateWith { platform ->
+            SupportedBrowsers.detectPlatformInstall(
+                pm = pm,
+                packageNames = platform.packageNames,
+                displayName = platform.displayName
+            )
+        }
+        val browsers = SupportedBrowsers.detectInstalledBrowsers(pm)
+        FocusedContentEnvironment(
+            isAccessibilityEnabledInSettings = accEnabled,
+            isAccessibilityServiceConnected = accConnected,
+            youtubeInstall = youtubeInstall,
+            socialInstalls = socialInstalls,
+            supportedBrowsers = browsers
+        )
     }
 
     companion object {

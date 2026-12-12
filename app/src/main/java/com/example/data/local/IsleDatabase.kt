@@ -18,9 +18,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FocusSessionEntity::class,
         DailyThoughtEntity::class,
         UserNoteEntity::class,
-        CustomNotificationEntity::class
+        CustomNotificationEntity::class,
+        FocusedYouTubeChannelEntity::class,
+        FocusedWebsiteEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class IsleDatabase : RoomDatabase() {
@@ -280,6 +282,56 @@ abstract class IsleDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Non-destructive migration from v9 to v10: creates `focused_youtube_channels` and
+         * `focused_websites` for Focused Content while preserving all existing local data.
+         */
+        val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `focused_youtube_channels` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `channelIdentifier` TEXT NOT NULL,
+                        `identifierType` TEXT NOT NULL,
+                        `displayName` TEXT NOT NULL,
+                        `channelUrl` TEXT NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS `index_focused_youtube_channels_channelIdentifier`
+                    ON `focused_youtube_channels` (`channelIdentifier`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `focused_websites` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `domain` TEXT NOT NULL,
+                        `listType` TEXT NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS `index_focused_websites_domain_listType`
+                    ON `focused_websites` (`domain`, `listType`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_focused_websites_listType`
+                    ON `focused_websites` (`listType`)
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): IsleDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -295,7 +347,8 @@ abstract class IsleDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_6_7,
                         MIGRATION_7_8,
-                        MIGRATION_8_9
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .build()
                     .also { INSTANCE = it }

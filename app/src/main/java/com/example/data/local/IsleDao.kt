@@ -209,4 +209,36 @@ interface IsleDao {
 
     @Query("DELETE FROM custom_notifications")
     suspend fun clearCustomNotifications()
+
+    // Focused Content: YouTube approved channels (Room v10)
+    @Query("SELECT * FROM focused_youtube_channels ORDER BY displayName COLLATE NOCASE ASC, id ASC")
+    fun observeFocusedYoutubeChannels(): Flow<List<FocusedYouTubeChannelEntity>>
+
+    @Query("SELECT * FROM focused_youtube_channels ORDER BY displayName COLLATE NOCASE ASC, id ASC")
+    suspend fun getFocusedYoutubeChannelsSnapshot(): List<FocusedYouTubeChannelEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFocusedYoutubeChannel(entity: FocusedYouTubeChannelEntity): Long
+
+    @Query("DELETE FROM focused_youtube_channels WHERE id = :id")
+    suspend fun deleteFocusedYoutubeChannelById(id: Long)
+
+    @Query("DELETE FROM focused_youtube_channels")
+    suspend fun clearFocusedYoutubeChannels()
+
+    // Focused Content: Browser allowlist & blocklist websites (Room v10)
+    @Query("SELECT * FROM focused_websites ORDER BY domain COLLATE NOCASE ASC, id ASC")
+    fun observeFocusedWebsites(): Flow<List<FocusedWebsiteEntity>>
+
+    @Query("SELECT * FROM focused_websites ORDER BY domain COLLATE NOCASE ASC, id ASC")
+    suspend fun getFocusedWebsitesSnapshot(): List<FocusedWebsiteEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFocusedWebsite(entity: FocusedWebsiteEntity): Long
+
+    @Query("DELETE FROM focused_websites WHERE id = :id")
+    suspend fun deleteFocusedWebsiteById(id: Long)
+
+    @Query("DELETE FROM focused_websites")
+    suspend fun clearFocusedWebsites()
 }

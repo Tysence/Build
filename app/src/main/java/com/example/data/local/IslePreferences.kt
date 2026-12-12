@@ -18,6 +18,8 @@ import com.example.domain.IslandEconomy
 import java.io.File
 import com.example.domain.TimeOfDayOverride
 import com.example.domain.VacationLockState
+import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentSettings
 import androidx.compose.ui.graphics.Color
 import com.example.ui.theme.AccentOption
 import com.example.ui.theme.AppIconColorMode
@@ -138,8 +140,33 @@ data class IslePrefsState(
     val focusCustomBackgroundPath: String = "",
     val focusDefaultMode: FocusMode = FocusMode.TIMER,
     // One-time Accessibility permission prompt tracking
-    val guardPermissionPrompted: Boolean = false
+    val guardPermissionPrompted: Boolean = false,
+    // Focused Content permanent restriction settings (independent of Focus Sessions & Vacation)
+    val focusedYoutubeEnabled: Boolean = false,
+    val focusedYoutubeBlockShorts: Boolean = true,
+    val focusedYoutubeApprovedChannelsOnly: Boolean = false,
+    val focusedSocialEnabled: Boolean = false,
+    val focusedInstagramBlockReels: Boolean = false,
+    val focusedFacebookBlockReels: Boolean = false,
+    val focusedSnapchatBlockSpotlight: Boolean = false,
+    val focusedBrowserEnabled: Boolean = false,
+    val focusedBrowserMode: BrowserFilterMode = BrowserFilterMode.BLOCKLIST,
+    val focusedAccessibilityExplained: Boolean = false
 ) {
+    val focusedContentSettings: FocusedContentSettings
+        get() = FocusedContentSettings(
+            youtubeEnabled = focusedYoutubeEnabled,
+            youtubeBlockShorts = focusedYoutubeBlockShorts,
+            youtubeApprovedChannelsOnly = focusedYoutubeApprovedChannelsOnly,
+            socialEnabled = focusedSocialEnabled,
+            instagramBlockReels = focusedInstagramBlockReels,
+            facebookBlockReels = focusedFacebookBlockReels,
+            snapchatBlockSpotlight = focusedSnapchatBlockSpotlight,
+            browserEnabled = focusedBrowserEnabled,
+            browserMode = focusedBrowserMode,
+            accessibilityExplained = focusedAccessibilityExplained
+        )
+
     val resolvedAccentColor: Color
         get() = if (customAccentColorArgb != 0) Color(customAccentColorArgb) else accentOption.swatchColor
 
@@ -251,6 +278,18 @@ class IslePreferences(
         val FOCUS_CUSTOM_BACKGROUND_PATH = stringPreferencesKey("focus_custom_background_path")
         val FOCUS_DEFAULT_MODE = stringPreferencesKey("focus_default_mode")
         val GUARD_PERMISSION_PROMPTED = booleanPreferencesKey("guard_permission_prompted")
+
+        // Focused Content keys
+        val FOCUSED_YT_ENABLED = booleanPreferencesKey("focused_yt_enabled")
+        val FOCUSED_YT_BLOCK_SHORTS = booleanPreferencesKey("focused_yt_block_shorts")
+        val FOCUSED_YT_APPROVED_ONLY = booleanPreferencesKey("focused_yt_approved_only")
+        val FOCUSED_SOCIAL_ENABLED = booleanPreferencesKey("focused_social_enabled")
+        val FOCUSED_IG_REELS = booleanPreferencesKey("focused_ig_reels")
+        val FOCUSED_FB_REELS = booleanPreferencesKey("focused_fb_reels")
+        val FOCUSED_SC_SPOTLIGHT = booleanPreferencesKey("focused_sc_spotlight")
+        val FOCUSED_BROWSER_ENABLED = booleanPreferencesKey("focused_browser_enabled")
+        val FOCUSED_BROWSER_MODE = stringPreferencesKey("focused_browser_mode")
+        val FOCUSED_ACCESSIBILITY_EXPLAINED = booleanPreferencesKey("focused_accessibility_explained")
     }
 
     val stateFlow: Flow<IslePrefsState> = dataStore.data.map { prefs ->
@@ -334,7 +373,17 @@ class IslePreferences(
                 if (path.isNotBlank() && File(path).exists()) path else ""
             },
             focusDefaultMode = parseEnum(prefs[Keys.FOCUS_DEFAULT_MODE], FocusMode.TIMER),
-            guardPermissionPrompted = prefs[Keys.GUARD_PERMISSION_PROMPTED] ?: false
+            guardPermissionPrompted = prefs[Keys.GUARD_PERMISSION_PROMPTED] ?: false,
+            focusedYoutubeEnabled = prefs[Keys.FOCUSED_YT_ENABLED] ?: false,
+            focusedYoutubeBlockShorts = prefs[Keys.FOCUSED_YT_BLOCK_SHORTS] ?: true,
+            focusedYoutubeApprovedChannelsOnly = prefs[Keys.FOCUSED_YT_APPROVED_ONLY] ?: false,
+            focusedSocialEnabled = prefs[Keys.FOCUSED_SOCIAL_ENABLED] ?: false,
+            focusedInstagramBlockReels = prefs[Keys.FOCUSED_IG_REELS] ?: false,
+            focusedFacebookBlockReels = prefs[Keys.FOCUSED_FB_REELS] ?: false,
+            focusedSnapchatBlockSpotlight = prefs[Keys.FOCUSED_SC_SPOTLIGHT] ?: false,
+            focusedBrowserEnabled = prefs[Keys.FOCUSED_BROWSER_ENABLED] ?: false,
+            focusedBrowserMode = BrowserFilterMode.fromStored(prefs[Keys.FOCUSED_BROWSER_MODE]),
+            focusedAccessibilityExplained = prefs[Keys.FOCUSED_ACCESSIBILITY_EXPLAINED] ?: false
         )
     }
 
@@ -736,6 +785,56 @@ class IslePreferences(
 
     suspend fun setGuardPermissionPrompted(prompted: Boolean) {
         dataStore.edit { it[Keys.GUARD_PERMISSION_PROMPTED] = prompted }
+    }
+
+    // Focused Content setters
+    suspend fun setFocusedYoutubeEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.FOCUSED_YT_ENABLED] = enabled }
+    }
+
+    suspend fun setFocusedYoutubeBlockShorts(enabled: Boolean) {
+        dataStore.edit { it[Keys.FOCUSED_YT_BLOCK_SHORTS] = enabled }
+    }
+
+    suspend fun setFocusedYoutubeApprovedChannelsOnly(enabled: Boolean) {
+        dataStore.edit { it[Keys.FOCUSED_YT_APPROVED_ONLY] = enabled }
+    }
+
+    suspend fun setFocusedSocialEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.FOCUSED_SOCIAL_ENABLED] = enabled }
+    }
+
+    suspend fun setFocusedInstagramBlockReels(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.FOCUSED_IG_REELS] = enabled
+            if (enabled) it[Keys.FOCUSED_SOCIAL_ENABLED] = true
+        }
+    }
+
+    suspend fun setFocusedFacebookBlockReels(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.FOCUSED_FB_REELS] = enabled
+            if (enabled) it[Keys.FOCUSED_SOCIAL_ENABLED] = true
+        }
+    }
+
+    suspend fun setFocusedSnapchatBlockSpotlight(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.FOCUSED_SC_SPOTLIGHT] = enabled
+            if (enabled) it[Keys.FOCUSED_SOCIAL_ENABLED] = true
+        }
+    }
+
+    suspend fun setFocusedBrowserEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.FOCUSED_BROWSER_ENABLED] = enabled }
+    }
+
+    suspend fun setFocusedBrowserMode(mode: BrowserFilterMode) {
+        dataStore.edit { it[Keys.FOCUSED_BROWSER_MODE] = mode.name }
+    }
+
+    suspend fun setFocusedAccessibilityExplained(explained: Boolean) {
+        dataStore.edit { it[Keys.FOCUSED_ACCESSIBILITY_EXPLAINED] = explained }
     }
 
     suspend fun addRewards(

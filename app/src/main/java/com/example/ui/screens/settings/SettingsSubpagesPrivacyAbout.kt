@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,18 +26,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.security.AppLockController
 import com.example.security.AppLockFeedback
@@ -320,10 +320,14 @@ private fun StorageStatChip(
     }
 }
 
+private const val BUILD_GITHUB_URL = "https://github.com/Tysence/Build/tree/main"
+private const val BUILD_LICENSE_URL = "https://github.com/Tysence/Build/blob/main/LICENSE"
+private const val BUILD_MAKER_URL = "https://github.com/Tysence"
+
 /**
- * Full-screen About subpage matching the Streak About screenshots (172017 / 172019 / 172020)
- * with animated typewriter story reveal, Licenses & Share pill buttons, and
- * "Made with ☕ by @Tysence" credit above the version and tappable MIT license footer.
+ * Full-screen About subpage in the Express style across all design styles, featuring the
+ * top-left pill back tile, centered glowing icon mark, typewriter reveal, side-by-side
+ * GitHub & Share pill actions, maker credit, version, and tappable license footer.
  */
 @Composable
 fun AboutSubpage(
@@ -334,12 +338,12 @@ fun AboutSubpage(
     val tokens = LocalIsleDesign.current
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
-    var showLicensesDialog by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     val fullSubtitle = stringResource(R.string.about_typewriter_headline)
     val fullStory = stringResource(R.string.about_typewriter_story)
     val combinedLength = fullSubtitle.length + fullStory.length
-    var visibleChars by remember(tokens.reduceMotion) {
+    var visibleChars by remember(tokens.reduceMotion, combinedLength) {
         mutableIntStateOf(if (tokens.reduceMotion) combinedLength else 0)
     }
 
@@ -350,8 +354,8 @@ fun AboutSubpage(
         }
         visibleChars = 0
         while (visibleChars < combinedLength) {
-            delay(22L)
-            visibleChars = (visibleChars + 2).coerceAtMost(combinedLength)
+            delay(16L)
+            visibleChars = (visibleChars + 6).coerceAtMost(combinedLength)
         }
     }
 
@@ -384,7 +388,7 @@ fun AboutSubpage(
                 shape = tokens.smallTileShape,
                 color = cs.surfaceContainer,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .premiumPressScale(backInteraction, pressedScale = 0.88f)
                     .testTag("settings_subpage_back")
             ) {
@@ -410,18 +414,24 @@ fun AboutSubpage(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 40sp bold "Build" title + typewriter reveal
+            // Bold "Build" title
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontWeight = FontWeight.Bold
+                ),
                 color = cs.onBackground
             )
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Typewriter-revealed subtitle
             Text(
                 text = shownSubtitle,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 24.sp
+                ),
                 color = cs.onSurfaceVariant
             )
 
@@ -429,7 +439,9 @@ fun AboutSubpage(
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = shownStory,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        lineHeight = 26.sp
+                    ),
                     color = cs.onSurfaceVariant.copy(alpha = 0.88f)
                 )
             }
@@ -437,23 +449,23 @@ fun AboutSubpage(
             Spacer(modifier = Modifier.weight(1f, fill = true))
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Side-by-side pill action buttons: Licenses & Share
-            val licensesInteraction = remember { MutableInteractionSource() }
+            // Side-by-side pill action buttons: GitHub & Share
+            val githubInteraction = remember { MutableInteractionSource() }
             val shareInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    onClick = { showLicensesDialog = true },
-                    interactionSource = licensesInteraction,
+                    onClick = { runCatching { uriHandler.openUri(BUILD_GITHUB_URL) } },
+                    interactionSource = githubInteraction,
                     shape = CircleShape,
                     color = cs.surfaceContainer,
                     modifier = Modifier
                         .weight(1f)
                         .height(54.dp)
-                        .motionButtonPress(licensesInteraction)
-                        .testTag("about_licenses_button")
+                        .motionButtonPress(githubInteraction)
+                        .testTag("about_github_button")
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -461,15 +473,17 @@ fun AboutSubpage(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Description,
+                            imageVector = Icons.Outlined.StarOutline,
                             contentDescription = null,
                             tint = cs.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.about_licenses_short),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            text = stringResource(R.string.about_github_button),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = cs.onSurface
                         )
                     }
@@ -508,7 +522,9 @@ fun AboutSubpage(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.about_share_button),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = cs.onSurface
                         )
                     }
@@ -517,23 +533,21 @@ fun AboutSubpage(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // "Made with ☕ by @Tysence" placed at the exact screenshot location above version & license text
+            // Centered "Made with ☕ by @Tysence"
             val madeByPrefix = stringResource(R.string.about_made_by_prefix)
             val makerName = stringResource(R.string.about_maker_name)
-            val makerGitHubUrl = "https://github.com/Tysence"
-            val uriHandler = LocalUriHandler.current
             Text(
                 text = buildAnnotatedString {
                     append(madeByPrefix)
                     append(" ")
                     withLink(
                         LinkAnnotation.Url(
-                            url = makerGitHubUrl,
+                            url = BUILD_MAKER_URL,
                             styles = TextLinkStyles(
                                 style = SpanStyle(color = cs.primary, fontWeight = FontWeight.Bold)
                             ),
                             linkInteractionListener = {
-                                runCatching { uriHandler.openUri(makerGitHubUrl) }
+                                runCatching { uriHandler.openUri(BUILD_MAKER_URL) }
                             }
                         )
                     ) {
@@ -558,57 +572,28 @@ fun AboutSubpage(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = stringResource(R.string.about_license_footer),
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                textAlign = TextAlign.Center,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { showLicensesDialog = true }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                    .testTag("about_license_footer_tap")
-            )
+                    .heightIn(min = 48.dp)
+                    .clickable { runCatching { uriHandler.openUri(BUILD_LICENSE_URL) } }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("about_license_footer_tap"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.about_license_footer),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        lineHeight = 18.sp
+                    ),
+                    color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
-    }
-
-    if (showLicensesDialog) {
-        AlertDialog(
-            onDismissRequest = { showLicensesDialog = false },
-            containerColor = cs.surface,
-            shape = RoundedCornerShape(28.dp),
-            title = { Text(stringResource(R.string.about_licenses_title)) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.about_licenses_mykonos_credit),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = cs.primary
-                    )
-                    Text(
-                        text = stringResource(R.string.about_licenses_mit_text),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showLicensesDialog = false },
-                    modifier = Modifier.testTag("about_licenses_close_button")
-                ) {
-                    Text(stringResource(R.string.day_detail_close))
-                }
-            }
-        )
     }
 }

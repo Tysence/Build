@@ -21,6 +21,8 @@ import com.example.data.local.DailyThoughtEntity
 import com.example.data.local.DailyUsageEntity
 import com.example.data.local.ExcludedAppEntity
 import com.example.data.local.FocusSessionEntity
+import com.example.data.local.FocusedWebsiteEntity
+import com.example.data.local.FocusedYouTubeChannelEntity
 import com.example.data.local.IslePrefsState
 import com.example.data.local.NoteType
 import com.example.data.local.PlacedPieceEntity
@@ -55,6 +57,15 @@ import com.example.domain.VacationMutationResult
 import com.example.domain.VacationPolicy
 import com.example.domain.VacationToggleDecision
 import com.example.domain.WeatherState
+import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentEnvironment
+import com.example.domain.focused.FocusedContentSettings
+import com.example.domain.focused.FocusedContentStatus
+import com.example.domain.focused.FocusedContentStatusEvaluator
+import com.example.domain.focused.SocialPlatform
+import com.example.domain.focused.WebsiteListType
+import com.example.domain.focused.WebsiteValidationResult
+import com.example.domain.focused.YouTubeValidationResult
 import com.example.guard.GuardAccessibilityHelper
 import com.example.security.AppLockController
 import com.example.security.AppLockStorage
@@ -156,6 +167,34 @@ data class IslandTransientFeedback(
     val lastRefundCoins: Int = 0,
     val lastRefundTick: Int = 0
 )
+
+data class FocusedContentUiState(
+    val settings: FocusedContentSettings = FocusedContentSettings(),
+    val youtubeChannels: List<FocusedYouTubeChannelEntity> = emptyList(),
+    val websites: List<FocusedWebsiteEntity> = emptyList(),
+    val environment: FocusedContentEnvironment = FocusedContentEnvironment()
+) {
+    val allowlistWebsites: List<FocusedWebsiteEntity>
+        get() = websites.filter { it.listTypeEnum == WebsiteListType.ALLOWLIST }
+
+    val blocklistWebsites: List<FocusedWebsiteEntity>
+        get() = websites.filter { it.listTypeEnum == WebsiteListType.BLOCKLIST }
+
+    val overallStatus: FocusedContentStatus
+        get() = FocusedContentStatusEvaluator.overallStatus(settings, websites, environment)
+
+    val youtubeStatus: FocusedContentStatus
+        get() = FocusedContentStatusEvaluator.youtubeStatus(settings, environment)
+
+    val socialStatus: FocusedContentStatus
+        get() = FocusedContentStatusEvaluator.socialCategoryStatus(settings, environment)
+
+    val browserStatus: FocusedContentStatus
+        get() = FocusedContentStatusEvaluator.browserStatus(settings, websites, environment)
+
+    fun socialPlatformStatus(platform: SocialPlatform): FocusedContentStatus =
+        FocusedContentStatusEvaluator.socialPlatformStatus(platform, settings, environment)
+}
 
 data class IsleUiState(
     val isReady: Boolean = false,
@@ -269,6 +308,24 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
     val importedWidgetImagePath: StateFlow<Pair<BuildWidgetType, String>?> = _importedWidgetImagePath.asStateFlow()
     private val _pendingWidgetTabRoute = MutableStateFlow<String?>(null)
     val pendingWidgetTabRoute: StateFlow<String?> = _pendingWidgetTabRoute.asStateFlow()
+    private val focusedEnvironmentFlow = MutableStateFlow(FocusedContentEnvironment())
+    val focusedContentState: StateFlow<FocusedContentUiState> = combine(
+        repo.prefsFlow.map { it.focusedContentSettings }.distinctUntilChanged(),
+        repo.focusedYoutubeChannelsFlow,
+        repo.focusedWebsitesFlow,
+        focusedEnvironmentFlow
+    ) { settings, channels, websites, env ->
+        FocusedContentUiState(
+            settings = settings,
+            youtubeChannels = channels,
+            websites = websites,
+            environment = env
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = FocusedContentUiState()
+    )
     private val vacationClock = AndroidVacationClock(application)
     private var launcherIconSyncJob: Job? = null
     private var vacationAutoEndJob: Job? = null
@@ -763,6 +820,7 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
             val accEnabled = GuardAccessibilityHelper.isServiceEnabled(getApplication())
             hasAccessibilityFlow.value = accEnabled
+            focusedEnvironmentFlow.value = repo.inspectFocusedContentEnvironment()
             if (accEnabled) {
                 showGuardPermissionCardFlow.value = false
                 if (prefs.guardPermissionPrompted) {
@@ -1817,6 +1875,98 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteCustomNotification(id)
         }
+    }
+
+    // ---- Focused Content actions ----
+
+    fun refreshFocusedContentEnvironment() {
+        viewModelScope.launch {
+            val env = repo.inspectFocusedContentEnvironment()
+            focusedEnvironmentFlow.value = env
+            hasAccessibilityFlow.value = env.isAccessibilityEnabledInSettings
+        }
+    }
+
+    fun setFocusedYoutubeEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedYoutubeEnabled(enabled) }
+    }
+
+    fun setFocusedYoutubeBlockShorts(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedYoutubeBlockShorts(enabled) }
+    }
+
+    fun setFocusedYoutubeApprovedChannelsOnly(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedYoutubeApprovedChannelsOnly(enabled) }
+    }
+
+    fun addFocusedYoutubeChannel(
+        rawInput: String,
+        customDisplayName: String = "",
+        onResult: (YouTubeValidationResult) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repo.addFocusedYoutubeChannel(rawInput, customDisplayName)
+            onResult(result)
+        }
+    }
+
+    fun removeFocusedYoutubeChannel(id: Long) {
+        viewModelScope.launch { repo.removeFocusedYoutubeChannel(id) }
+    }
+
+    fun setFocusedSocialEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedSocialEnabled(enabled) }
+    }
+
+    fun setFocusedInstagramBlockReels(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedInstagramBlockReels(enabled) }
+    }
+
+    fun setFocusedFacebookBlockReels(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedFacebookBlockReels(enabled) }
+    }
+
+    fun setFocusedSnapchatBlockSpotlight(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedSnapchatBlockSpotlight(enabled) }
+    }
+
+    fun setFocusedBrowserEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.setFocusedBrowserEnabled(enabled) }
+    }
+
+    fun setFocusedBrowserMode(mode: BrowserFilterMode) {
+        viewModelScope.launch { repo.setFocusedBrowserMode(mode) }
+    }
+
+    fun addFocusedWebsite(
+        rawInput: String,
+        listType: WebsiteListType,
+        onResult: (WebsiteValidationResult) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repo.addFocusedWebsite(rawInput, listType)
+            onResult(result)
+        }
+    }
+
+    fun updateFocusedWebsite(
+        id: Long,
+        rawInput: String,
+        listType: WebsiteListType,
+        onResult: (WebsiteValidationResult) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repo.updateFocusedWebsite(id, rawInput, listType)
+            onResult(result)
+        }
+    }
+
+    fun removeFocusedWebsite(id: Long) {
+        viewModelScope.launch { repo.removeFocusedWebsite(id) }
+    }
+
+    fun markFocusedAccessibilityExplained() {
+        viewModelScope.launch { repo.markFocusedAccessibilityExplained() }
     }
 
     private data class LiveBundle(

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.BeachAccess
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.GridView
@@ -155,6 +156,8 @@ internal fun MinimalTodayContent(
     onSelectDate: (IsleDate) -> Unit,
     onOpenAddLimit: (AppLimitTarget?) -> Unit,
     onOpenBlockApp: () -> Unit = {},
+    isFocusedContentActive: Boolean = false,
+    onOpenFocusedContent: () -> Unit = {},
     onOpenPlan: () -> Unit,
     onOpenIsland: () -> Unit,
     onOpenStats: () -> Unit,
@@ -397,6 +400,36 @@ internal fun MinimalTodayContent(
                                     onOpenBlockApp()
                                 },
                                 modifier = Modifier.testTag("trend_fab_block_app")
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(stringResource(R.string.focused_content_title))
+                                        Text(
+                                            text = stringResource(
+                                                if (isFocusedContentActive) {
+                                                    R.string.focused_content_minimal_menu_active_subtitle
+                                                } else {
+                                                    R.string.focused_content_minimal_menu_subtitle
+                                                }
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isFocusedContentActive) cs.primary else cs.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.FilterCenterFocus,
+                                        contentDescription = null,
+                                        tint = if (isFocusedContentActive) cs.primary else cs.onSurfaceVariant
+                                    )
+                                },
+                                onClick = {
+                                    showPlusMenu = false
+                                    onOpenFocusedContent()
+                                },
+                                modifier = Modifier.testTag("trend_fab_focused_content")
                             )
                         }
                     }

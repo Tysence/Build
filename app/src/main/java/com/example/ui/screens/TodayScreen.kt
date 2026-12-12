@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.BeachAccess
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -147,6 +148,8 @@ fun TodayScreen(
     onRemoveAppLimit: (packageName: String) -> Unit,
     onSetAppBlocked: (packageName: String, appLabel: String, blocked: Boolean) -> Unit = { _, _, _ -> },
     onTrendRangeChanged: (String) -> Unit = {},
+    isFocusedContentActive: Boolean = false,
+    onOpenFocusedContent: () -> Unit = {},
     onOpenPlan: () -> Unit = {},
     onOpenIsland: () -> Unit = {},
     onOpenStats: () -> Unit = {},
@@ -386,6 +389,8 @@ fun TodayScreen(
             onOpenBlockApp = {
                 showBlockAppSheet = true
             },
+            isFocusedContentActive = isFocusedContentActive,
+            onOpenFocusedContent = onOpenFocusedContent,
             onOpenPlan = onOpenPlan,
             onOpenIsland = onOpenIsland,
             onOpenStats = onOpenStats,
@@ -420,6 +425,29 @@ fun TodayScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isFocusedContentActive) cs.primaryContainer else cs.surfaceContainerLow,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isFocusedContentActive) cs.primary else cs.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .premiumClickable(pressedScale = 0.88f) { onOpenFocusedContent() }
+                            .testTag("focused_content_entry_classic")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.FilterCenterFocus,
+                                contentDescription = stringResource(R.string.focused_content_entry_cd),
+                                tint = if (isFocusedContentActive) cs.primary else cs.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
                     Text(
                         text = stringResource(R.string.today_classic_title),
                         style = MaterialTheme.typography.headlineLarge,
@@ -658,12 +686,51 @@ fun TodayScreen(
                 }
             } else {
                 // Express & Minimal header + summary layout
-                // 1. Top utility bar: vacation-mode icon button
+                // 1. Top utility bar: Focused Content entry (top-left) and vacation-mode icon button (top-right)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isFocusedContentActive) cs.primaryContainer else cs.surfaceContainer,
+                        tonalElevation = 0.dp,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(CircleShape)
+                            .premiumClickable(pressedScale = 0.92f) { onOpenFocusedContent() }
+                            .testTag("focused_content_entry_express")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FilterCenterFocus,
+                                contentDescription = stringResource(R.string.focused_content_entry_cd),
+                                tint = if (isFocusedContentActive) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.focused_content_title),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isFocusedContentActive) cs.onPrimaryContainer else cs.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (isFocusedContentActive) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(cs.primary)
+                                )
+                            }
+                        }
+                    }
+
                     val vacActive = state.prefs.vacationMode
                     Surface(
                         shape = CircleShape,

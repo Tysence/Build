@@ -8,8 +8,10 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -19,6 +21,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -26,16 +30,29 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.ui.graphics.toArgb
+import android.accessibilityservice.AccessibilityServiceInfo
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.AppLimitEntity
 import com.example.data.local.BlockedAppEntity
+import com.example.data.local.FocusedWebsiteEntity
+import com.example.data.local.FocusedYouTubeChannelEntity
 import com.example.data.local.IslePrefsState
 import com.example.data.usage.UsageTracker
 import com.example.domain.AndroidVacationClock
 import com.example.domain.FocusSessionPolicy
 import com.example.domain.IsleRepository
 import com.example.domain.VacationPolicy
+import com.example.domain.focused.FocusedContentDecision
+import com.example.domain.focused.FocusedContentEnvironment
+import com.example.domain.focused.FocusedContentRuleEngine
+import com.example.domain.focused.FocusedContentSettings
+import com.example.domain.focused.RestrictionEnforcementAction
+import com.example.domain.focused.WindowInspectionSnapshot
+import com.example.domain.focused.YouTubePipTransition
+import com.example.domain.focused.YouTubePlaybackVerification
+import com.example.domain.focused.YouTubeSessionState
+import com.example.domain.focused.YouTubeSurfaceState
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +89,15 @@ class GuardAccessibilityService : AccessibilityService() {
     private var latestPrefs: IslePrefsState = IslePrefsState()
 
     @Volatile
+    private var latestFocusedChannels: List<FocusedYouTubeChannelEntity> = emptyList()
+
+    @Volatile
+    private var latestFocusedWebsites: List<FocusedWebsiteEntity> = emptyList()
+
+    @Volatile
+    private var latestFocusedTargetPackages: Set<String> = emptySet()
+
+    @Volatile
     private var currentForegroundPkg: String? = null
 
     @Volatile
@@ -86,9 +112,44 @@ class GuardAccessibilityService : AccessibilityService() {
     @Volatile
     private var lastShieldLaunchElapsedMs: Long = 0L
 
+    @Volatile
+    private var lastFocusedContentInspectElapsedMs: Long = 0L
+
+    @Volatile
+    private var lastFocusedBackActionElapsedMs: Long = 0L
+
+    @Volatile
+    private var consecutiveBackAttemptsForReason: Int = 0
+
+    @Volatile
+    private var lastFocusedReasonKey: String = ""
+
+    @Volatile
+    private var lastYouTubeWindowsEnabled: Boolean = false
+
+    @Volatile
+    private var youtubeSessionState: YouTubeSessionState = YouTubeSessionState()
+
+    @Volatile
+    private var lastYouTubeActionElapsedMs: Long = 0L
+
+    @Volatile
+    private var lastYouTubeToastElapsedMs: Long = 0L
+
+    @Volatile
+    private var lastYouTubePipInspectElapsedMs: Long = 0L
+
+    @Volatile
+    private var lastYouTubePipActionElapsedMs: Long = 0L
+
+    @Volatile
+    private var consecutiveYouTubePipAttempts: Int = 0
+
     private var scheduledLimitRunnable: Runnable? = null
     private var scheduledVacationEndRunnable: Runnable? = null
     private var overlayFallbackCheckRunnable: Runnable? = null
+    private var scheduledYoutubeRecheckRunnable: Runnable? = null
+    private var scheduledYoutubePipFollowUpRunnable: Runnable? = null
     private var overlayShieldView: View? = null
     private var lastFocusToastElapsedMs: Long = 0L
     private var systemEventReceiver: BroadcastReceiver? = null
@@ -115,8 +176,42 @@ class GuardAccessibilityService : AccessibilityService() {
         }
 
         serviceScope.launch {
+            repository.focusedYoutubeChannelsFlow.collectLatest { channels ->
+                latestFocusedChannels = channels
+                // Invalidate cached YouTube approval immediately whenever the approved list changes.
+                youtubeSessionState = youtubeSessionState.copy(
+                    verification = YouTubePlaybackVerification.NONE,
+                    matchedApprovedIdentifier = null
+                )
+                reevaluateFocusedContentIfRelevant()
+            }
+        }
+
+        serviceScope.launch {
+            repository.focusedWebsitesFlow.collectLatest { websites ->
+                latestFocusedWebsites = websites
+                reevaluateFocusedContentIfRelevant()
+            }
+        }
+
+        serviceScope.launch {
             repository.prefsFlow.collectLatest { prefs ->
                 latestPrefs = prefs
+                val newTargets = FocusedContentRuleEngine.activeTargetPackages(prefs.focusedContentSettings)
+                val enableYouTubeWindows = isYouTubeFocusActive(prefs.focusedContentSettings)
+                val targetsChanged = newTargets != latestFocusedTargetPackages
+                val ytWindowsChanged = enableYouTubeWindows != lastYouTubeWindowsEnabled
+                latestFocusedTargetPackages = newTargets
+                lastYouTubeWindowsEnabled = enableYouTubeWindows
+                if (targetsChanged || ytWindowsChanged) {
+                    syncAccessibilityEventMask(
+                        enableContentEvents = newTargets.isNotEmpty(),
+                        enableYouTubeWindows = enableYouTubeWindows
+                    )
+                }
+                if (!enableYouTubeWindows) {
+                    resetYouTubeSessionState()
+                }
                 syncVacationTimer(prefs)
                 val nowWall = clock.wallTimeMillis()
                 val nowElapsed = clock.elapsedRealtimeMillis()
@@ -138,6 +233,9 @@ class GuardAccessibilityService : AccessibilityService() {
                 } else {
                     reevaluateCurrentForeground(forceRefresh = false)
                 }
+                if (!focusActive) {
+                    reevaluateFocusedContentIfRelevant()
+                }
             }
         }
 
@@ -146,6 +244,7 @@ class GuardAccessibilityService : AccessibilityService() {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         cancelScheduledLimitCheck()
+                        resetYouTubeSessionState()
                         foregroundSessionStartElapsedMs = 0L
                         lastShieldTargetPkg = null
                         repository.liveUsageEngine.onWindowOrScreenEvent(
@@ -176,6 +275,7 @@ class GuardAccessibilityService : AccessibilityService() {
                                 screenInteractive = true
                             )
                         }
+                        reevaluateFocusedContentIfRelevant()
                     }
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_DATE_CHANGED,
@@ -213,8 +313,27 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val eventType = event?.eventType ?: return
+
+        // Detect YouTube Picture-in-Picture window appearance/disappearance cleanly across app switches.
+        if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            if (isYouTubeFocusActive(latestPrefs.focusedContentSettings)) {
+                inspectYouTubePipWindows(throttled = true)
+            }
+            return
+        }
+
         val pkg = event.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
+
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (pkg in latestFocusedTargetPackages && !isTransientSystemOrImePackage(pkg)) {
+                currentForegroundPkg = pkg
+                evaluateFocusedContentForActiveWindow(pkg, throttled = true)
+            }
+            return
+        }
+
+        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (isTransientSystemOrImePackage(pkg)) return
         val cls = event.className?.toString().orEmpty()
 
@@ -222,6 +341,8 @@ class GuardAccessibilityService : AccessibilityService() {
         if (pkgChanged) {
             cancelScheduledLimitCheck()
             currentForegroundPkg = pkg
+            consecutiveBackAttemptsForReason = 0
+            lastFocusedReasonKey = ""
             foregroundSessionStartElapsedMs = if (repository.usageTracker.isScreenInteractiveAndUnlocked()) {
                 SystemClock.elapsedRealtime()
             } else {
@@ -239,10 +360,20 @@ class GuardAccessibilityService : AccessibilityService() {
 
         // Every window change invalidates the cache first and triggers a fresh LiveUsageEngine read.
         evaluatePackage(pkg = pkg, cls = cls, forceRefresh = true, fromWindowChange = true)
+
+        // Independent Focused Content inspection for targeted apps/browsers only.
+        if (pkg in latestFocusedTargetPackages) {
+            evaluateFocusedContentForActiveWindow(pkg, throttled = false)
+        } else if (pkgChanged && isYouTubeFocusActive(latestPrefs.focusedContentSettings)) {
+            // User switched away from YouTube (e.g. to Home or another app): inspect whether YouTube
+            // entered Picture-in-Picture, or clear stale YouTube playback state if it exited cleanly.
+            inspectYouTubePipWindows(throttled = false)
+        }
     }
 
     override fun onInterrupt() {
         cancelScheduledLimitCheck()
+        resetYouTubeSessionState()
     }
 
     override fun onDestroy() {
@@ -252,6 +383,7 @@ class GuardAccessibilityService : AccessibilityService() {
         cancelScheduledLimitCheck()
         cancelVacationEndTimer()
         cancelOverlayFallbackCheck()
+        resetYouTubeSessionState()
         dismissOverlayShield()
         systemEventReceiver?.let { runCatching { unregisterReceiver(it) } }
         systemEventReceiver = null
@@ -518,7 +650,12 @@ class GuardAccessibilityService : AccessibilityService() {
      * `startActivity` and hid the shield after a split second). The shield remains solidly on
      * screen until the user taps the Home button (which navigates to the mobile Home screen).
      */
-    private fun showAppShield(targetPkg: String, appLabel: String, mode: ShieldMode) {
+    private fun showAppShield(
+        targetPkg: String,
+        appLabel: String,
+        mode: ShieldMode,
+        reasonDetail: String = ""
+    ) {
         mainHandler.post {
             val nowElapsed = SystemClock.elapsedRealtime()
             val duplicateBurst = lastShieldTargetPkg == targetPkg &&
@@ -532,10 +669,10 @@ class GuardAccessibilityService : AccessibilityService() {
             lastShieldLaunchElapsedMs = nowElapsed
 
             val launchResult = runCatching {
-                startActivity(BlockedActivity.createIntent(this, appLabel, mode))
+                startActivity(BlockedActivity.createIntent(this, appLabel, mode, reasonDetail))
             }
             if (launchResult.isFailure) {
-                showAccessibilityOverlayShield(appLabel, mode)
+                showAccessibilityOverlayShield(appLabel, mode, reasonDetail)
                 return@post
             }
 
@@ -545,7 +682,7 @@ class GuardAccessibilityService : AccessibilityService() {
                     BlockedActivity.lastResumedElapsedMs < nowElapsed &&
                     currentForegroundPkg == targetPkg
                 ) {
-                    showAccessibilityOverlayShield(appLabel, mode)
+                    showAccessibilityOverlayShield(appLabel, mode, reasonDetail)
                 }
             }
             overlayFallbackCheckRunnable = verifyRunnable
@@ -553,7 +690,11 @@ class GuardAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun showAccessibilityOverlayShield(appLabel: String, mode: ShieldMode) {
+    private fun showAccessibilityOverlayShield(
+        appLabel: String,
+        mode: ShieldMode,
+        reasonDetail: String = ""
+    ) {
         dismissOverlayShield()
         val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val prefs = latestPrefs
@@ -587,6 +728,10 @@ class GuardAccessibilityService : AccessibilityService() {
             text = when (mode) {
                 ShieldMode.DAILY_LIMIT -> getString(R.string.blocked_daily_limit_title, appLabel)
                 ShieldMode.APP_BLOCKED -> getString(R.string.blocked_app_title, appLabel)
+                ShieldMode.FOCUSED_CONTENT -> {
+                    val base = getString(R.string.blocked_focused_content_title, appLabel)
+                    if (reasonDetail.isNotBlank()) "$base\n$reasonDetail" else base
+                }
             }
             setTextColor(textColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
@@ -718,13 +863,481 @@ class GuardAccessibilityService : AccessibilityService() {
         return set
     }
 
+    private fun isYouTubeFocusActive(settings: FocusedContentSettings): Boolean {
+        return settings.youtubeEnabled &&
+            (settings.youtubeBlockShorts || settings.youtubeApprovedChannelsOnly)
+    }
+
+    private fun resetYouTubeSessionState() {
+        cancelScheduledYouTubeRecheck()
+        cancelScheduledYouTubePipFollowUp()
+        youtubeSessionState = YouTubeSessionState()
+        consecutiveYouTubePipAttempts = 0
+    }
+
+    private fun scheduleYouTubeMetadataRecheck(delayMs: Long = YOUTUBE_METADATA_RECHECK_MS) {
+        cancelScheduledYouTubeRecheck()
+        val runnable = Runnable {
+            scheduledYoutubeRecheckRunnable = null
+            if (currentForegroundPkg.equals(FocusedContentEnvironment.YOUTUBE_PACKAGE, ignoreCase = true)) {
+                evaluateFocusedContentForActiveWindow(
+                    FocusedContentEnvironment.YOUTUBE_PACKAGE,
+                    throttled = false
+                )
+            }
+        }
+        scheduledYoutubeRecheckRunnable = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun cancelScheduledYouTubeRecheck() {
+        scheduledYoutubeRecheckRunnable?.let { mainHandler.removeCallbacks(it) }
+        scheduledYoutubeRecheckRunnable = null
+    }
+
+    private fun scheduleYouTubePipFollowUp(delayMs: Long = YOUTUBE_PIP_FOLLOWUP_MS) {
+        cancelScheduledYouTubePipFollowUp()
+        val runnable = Runnable {
+            scheduledYoutubePipFollowUpRunnable = null
+            if (isYouTubeFocusActive(latestPrefs.focusedContentSettings)) {
+                inspectYouTubePipWindows(throttled = false)
+            }
+        }
+        scheduledYoutubePipFollowUpRunnable = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun cancelScheduledYouTubePipFollowUp() {
+        scheduledYoutubePipFollowUpRunnable?.let { mainHandler.removeCallbacks(it) }
+        scheduledYoutubePipFollowUpRunnable = null
+    }
+
+    /**
+     * Dynamically narrows Accessibility event delivery:
+     * - When no Focused Content rules are enabled, subscribes ONLY to `TYPE_WINDOW_STATE_CHANGED`
+     *   for zero extra event traffic or battery overhead.
+     * - When at least one Focused Content category is enabled, adds `TYPE_WINDOW_CONTENT_CHANGED`
+     *   with `FLAG_REPORT_VIEW_IDS` and 150ms throttling.
+     * - When YouTube Focus is enabled, also enables `TYPE_WINDOWS_CHANGED` +
+     *   `FLAG_RETRIEVE_INTERACTIVE_WINDOWS` so YouTube Picture-in-Picture windows can be detected
+     *   without interfering with unrelated apps.
+     */
+    private fun syncAccessibilityEventMask(
+        enableContentEvents: Boolean,
+        enableYouTubeWindows: Boolean
+    ) {
+        mainHandler.post {
+            runCatching {
+                val info = serviceInfo ?: return@post
+                var eventMask = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                if (enableContentEvents) {
+                    eventMask = eventMask or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                }
+                if (enableYouTubeWindows) {
+                    eventMask = eventMask or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                }
+                info.eventTypes = eventMask
+
+                var flags = AccessibilityServiceInfo.DEFAULT or
+                    AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                if (enableYouTubeWindows) {
+                    flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                }
+                info.flags = flags
+                info.notificationTimeout = if (enableContentEvents) 150L else 100L
+                serviceInfo = info
+            }
+        }
+    }
+
+    private fun reevaluateFocusedContentIfRelevant() {
+        val pkg = currentForegroundPkg
+        if (pkg != null && pkg in latestFocusedTargetPackages) {
+            mainHandler.post {
+                evaluateFocusedContentForActiveWindow(pkg, throttled = false)
+            }
+        } else if (isYouTubeFocusActive(latestPrefs.focusedContentSettings)) {
+            mainHandler.post {
+                inspectYouTubePipWindows(throttled = false)
+            }
+        }
+    }
+
+    private fun evaluateFocusedContentForActiveWindow(pkg: String, throttled: Boolean) {
+        val prefs = latestPrefs
+        // Focus Session phone lock takes top priority if active.
+        if (prefs.focusSessionState.isActiveAt(clock.wallTimeMillis())) return
+        // Already completely blocked by App Blocker.
+        if (pkg in latestBlockedApps) return
+
+        val settings = prefs.focusedContentSettings
+        if (!settings.hasAnyEffectiveRuleConfigured) return
+        if (pkg !in latestFocusedTargetPackages) return
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (throttled && (nowElapsed - lastFocusedContentInspectElapsedMs) < FOCUSED_CONTENT_THROTTLE_MS) {
+            return
+        }
+        lastFocusedContentInspectElapsedMs = nowElapsed
+
+        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+
+        // Dedicated YouTube Focus path: content-only playback enforcement (never closes YouTube or launches BlockedActivity).
+        if (pkg.equals(FocusedContentEnvironment.YOUTUBE_PACKAGE, ignoreCase = true)) {
+            evaluateYouTubeForegroundWindow(root, settings, nowElapsed)
+            return
+        }
+
+        val snapshot = FocusedContentNodeExtractor.extract(
+            packageName = pkg,
+            rootNode = root,
+            inspectYouTubeChannels = false
+        ) ?: return
+
+        val decision = FocusedContentRuleEngine.evaluate(
+            snapshot = snapshot,
+            settings = settings,
+            approvedChannels = latestFocusedChannels,
+            websites = latestFocusedWebsites
+        )
+
+        if (decision.action == RestrictionEnforcementAction.NONE) {
+            consecutiveBackAttemptsForReason = 0
+            lastFocusedReasonKey = ""
+            return
+        }
+
+        enforceFocusedContentDecision(pkg, decision, nowElapsed)
+    }
+
+    private fun evaluateYouTubeForegroundWindow(
+        root: AccessibilityNodeInfo,
+        settings: FocusedContentSettings,
+        nowElapsed: Long
+    ) {
+        val snapshot = FocusedContentNodeExtractor.extract(
+            packageName = FocusedContentEnvironment.YOUTUBE_PACKAGE,
+            rootNode = root,
+            inspectYouTubeChannels = settings.youtubeEnabled && settings.youtubeApprovedChannelsOnly
+        ) ?: return
+
+        val outcome = FocusedContentRuleEngine.evaluateYouTube(
+            snapshot = snapshot,
+            settings = settings,
+            approvedChannels = latestFocusedChannels,
+            previousState = youtubeSessionState,
+            nowElapsedMs = nowElapsed
+        )
+        youtubeSessionState = outcome.updatedState
+
+        if (outcome.pipTransition == YouTubePipTransition.LEFT_PIP) {
+            consecutiveYouTubePipAttempts = 0
+            cancelScheduledYouTubePipFollowUp()
+        }
+
+        if (outcome.needsMetadataRecheck) {
+            scheduleYouTubeMetadataRecheck()
+        } else {
+            cancelScheduledYouTubeRecheck()
+        }
+
+        if (outcome.decision.action == RestrictionEnforcementAction.NONE) {
+            return
+        }
+
+        enforceYouTubeContentRestriction(root, outcome.decision, nowElapsed)
+    }
+
+    /**
+     * Inspects interactive windows strictly for YouTube Picture-in-Picture (`com.google.android.youtube`).
+     * Never inspects or interacts with PiP windows from any unrelated application.
+     */
+    private fun inspectYouTubePipWindows(throttled: Boolean) {
+        val prefs = latestPrefs
+        if (prefs.focusSessionState.isActiveAt(clock.wallTimeMillis())) return
+        if (FocusedContentEnvironment.YOUTUBE_PACKAGE in latestBlockedApps) return
+
+        val settings = prefs.focusedContentSettings
+        if (!isYouTubeFocusActive(settings)) {
+            resetYouTubeSessionState()
+            return
+        }
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (throttled && (nowElapsed - lastYouTubePipInspectElapsedMs) < YOUTUBE_PIP_INSPECT_THROTTLE_MS) {
+            return
+        }
+        lastYouTubePipInspectElapsedMs = nowElapsed
+
+        val pipRoot = findYouTubePipWindowRoot()
+        if (pipRoot == null) {
+            val wasInPip = youtubeSessionState.isInPip
+            if (wasInPip) {
+                consecutiveYouTubePipAttempts = 0
+                cancelScheduledYouTubePipFollowUp()
+                if (currentForegroundPkg.equals(FocusedContentEnvironment.YOUTUBE_PACKAGE, ignoreCase = true)) {
+                    // User expanded YouTube out of PiP back to foreground: re-verify fresh foreground state.
+                    youtubeSessionState = youtubeSessionState.copy(isInPip = false)
+                    evaluateFocusedContentForActiveWindow(
+                        FocusedContentEnvironment.YOUTUBE_PACKAGE,
+                        throttled = false
+                    )
+                } else {
+                    // YouTube PiP was closed/dismissed while another app is active: clear stale state.
+                    youtubeSessionState = YouTubeSessionState()
+                }
+            } else if (!currentForegroundPkg.equals(FocusedContentEnvironment.YOUTUBE_PACKAGE, ignoreCase = true) &&
+                youtubeSessionState.surfaceState != YouTubeSurfaceState.BROWSE
+            ) {
+                // User navigated away from YouTube without entering PiP: clear stale playback state.
+                youtubeSessionState = YouTubeSessionState()
+            }
+            return
+        }
+
+        val pipSnapshot = WindowInspectionSnapshot(
+            packageName = FocusedContentEnvironment.YOUTUBE_PACKAGE,
+            youtubeSurfaceState = YouTubeSurfaceState.PIP,
+            isYouTubeInPip = true
+        )
+        val outcome = FocusedContentRuleEngine.evaluateYouTube(
+            snapshot = pipSnapshot,
+            settings = settings,
+            approvedChannels = latestFocusedChannels,
+            previousState = youtubeSessionState,
+            nowElapsedMs = nowElapsed
+        )
+        if (outcome.pipTransition == YouTubePipTransition.ENTERED_PIP) {
+            consecutiveYouTubePipAttempts = 0
+        }
+        youtubeSessionState = outcome.updatedState
+
+        if (outcome.decision.action == RestrictionEnforcementAction.RESTRICT_YOUTUBE_PIP) {
+            enforceYouTubePipRestriction(pipRoot, nowElapsed)
+        }
+    }
+
+    private fun findYouTubePipWindowRoot(): AccessibilityNodeInfo? {
+        val windowList = runCatching { windows }.getOrNull() ?: return null
+        val displayWidth = resources.displayMetrics.widthPixels
+        val displayHeight = resources.displayMetrics.heightPixels
+        val bounds = Rect()
+
+        for (window in windowList) {
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = runCatching { window.root }.getOrNull() ?: continue
+            val rootPkg = root.packageName?.toString()
+            // Strict isolation: never touch any non-YouTube window or PiP window.
+            if (!rootPkg.equals(FocusedContentEnvironment.YOUTUBE_PACKAGE, ignoreCase = true)) {
+                continue
+            }
+
+            val isSystemPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                runCatching { window.isInPictureInPictureMode }.getOrDefault(false)
+            if (isSystemPip) {
+                return root
+            }
+
+            // Fallback for OEM builds where a floating YouTube PiP window is reported as a small
+            // non-active TYPE_APPLICATION window while another app/launcher is active.
+            if (!window.isActive &&
+                !currentForegroundPkg.equals(FocusedContentEnvironment.YOUTUBE_PACKAGE, ignoreCase = true)
+            ) {
+                bounds.setEmpty()
+                runCatching { window.getBoundsInScreen(bounds) }
+                val isFloatingSmallWindow = !bounds.isEmpty &&
+                    displayWidth > 0 &&
+                    displayHeight > 0 &&
+                    bounds.width() < (displayWidth * 0.72f) &&
+                    bounds.height() < (displayHeight * 0.50f)
+                if (isFloatingSmallWindow) {
+                    return root
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Content-only YouTube restriction: dismisses violating Shorts, unapproved/unverified watch
+     * playback, or restricted miniplayer while keeping YouTube open and usable for browsing.
+     * NEVER launches [BlockedActivity] or calls `GLOBAL_ACTION_HOME`.
+     */
+    private fun enforceYouTubeContentRestriction(
+        root: AccessibilityNodeInfo,
+        decision: FocusedContentDecision,
+        nowElapsed: Long
+    ) {
+        if ((nowElapsed - lastYouTubeActionElapsedMs) < FOCUSED_BACK_COOLDOWN_MS) return
+        lastYouTubeActionElapsedMs = nowElapsed
+
+        when (decision.reasonKey) {
+            FocusedContentRuleEngine.REASON_YOUTUBE_MINIPLAYER -> {
+                FocusedContentNodeExtractor.tryCloseYouTubeMiniplayer(root)
+                showThrottledYouTubeToast(
+                    getString(R.string.focused_youtube_toast_unapproved),
+                    nowElapsed
+                )
+            }
+            FocusedContentRuleEngine.REASON_YOUTUBE_SHORTS -> {
+                mainHandler.post {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                }
+                showThrottledYouTubeToast(
+                    getString(R.string.focused_youtube_toast_shorts),
+                    nowElapsed
+                )
+            }
+            FocusedContentRuleEngine.REASON_YOUTUBE_CHANNEL,
+            FocusedContentRuleEngine.REASON_YOUTUBE_UNVERIFIED_CHANNEL -> {
+                // First pause active watch playback if the control is exposed, then navigate back
+                // out of the watch player (keeping YouTube open) and schedule a quick follow-up to
+                // close the miniplayer if YouTube collapsed playback into it.
+                FocusedContentNodeExtractor.tryPauseYouTubeWatchPlayer(root)
+                mainHandler.post {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                }
+                scheduleYouTubeMetadataRecheck(YOUTUBE_MINIPLAYER_FOLLOWUP_MS)
+                val msg = if (decision.reasonKey == FocusedContentRuleEngine.REASON_YOUTUBE_UNVERIFIED_CHANNEL) {
+                    getString(R.string.focused_youtube_toast_unverified)
+                } else {
+                    getString(R.string.focused_youtube_toast_unapproved)
+                }
+                showThrottledYouTubeToast(msg, nowElapsed)
+            }
+        }
+    }
+
+    /**
+     * Supported Accessibility-based enforcement on YouTube's PiP window ONLY.
+     * Bounded retry count avoids infinite loops if a YouTube/OEM build hides PiP controls.
+     */
+    private fun enforceYouTubePipRestriction(
+        pipRoot: AccessibilityNodeInfo,
+        nowElapsed: Long
+    ) {
+        if ((nowElapsed - lastYouTubePipActionElapsedMs) < YOUTUBE_PIP_ACTION_COOLDOWN_MS) return
+        if (consecutiveYouTubePipAttempts >= MAX_YOUTUBE_PIP_ATTEMPTS) return
+
+        lastYouTubePipActionElapsedMs = nowElapsed
+        consecutiveYouTubePipAttempts++
+
+        val acted = FocusedContentNodeExtractor.tryDismissYouTubePipWindow(pipRoot)
+        if (acted && consecutiveYouTubePipAttempts < MAX_YOUTUBE_PIP_ATTEMPTS) {
+            // A first tap on YouTube's PiP surface often reveals the Close/Pause buttons;
+            // schedule one follow-up pass to click Close/Pause if PiP is still active.
+            scheduleYouTubePipFollowUp()
+        }
+        showThrottledYouTubeToast(
+            getString(R.string.focused_youtube_toast_pip),
+            nowElapsed
+        )
+    }
+
+    private fun showThrottledYouTubeToast(message: String, nowElapsed: Long) {
+        if ((nowElapsed - lastYouTubeToastElapsedMs) < YOUTUBE_TOAST_THROTTLE_MS) return
+        lastYouTubeToastElapsedMs = nowElapsed
+        mainHandler.post {
+            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun enforceFocusedContentDecision(
+        pkg: String,
+        decision: FocusedContentDecision,
+        nowElapsed: Long
+    ) {
+        val reasonDetail = formatFocusedReasonDetail(decision)
+        when (decision.action) {
+            RestrictionEnforcementAction.NONE,
+            RestrictionEnforcementAction.RESTRICT_YOUTUBE_PLAYBACK,
+            RestrictionEnforcementAction.RESTRICT_YOUTUBE_PIP -> Unit
+            RestrictionEnforcementAction.NAVIGATE_BACK -> {
+                if ((nowElapsed - lastFocusedBackActionElapsedMs) < FOCUSED_BACK_COOLDOWN_MS) return
+                lastFocusedBackActionElapsedMs = nowElapsed
+                if (lastFocusedReasonKey == decision.reasonKey) {
+                    consecutiveBackAttemptsForReason++
+                } else {
+                    lastFocusedReasonKey = decision.reasonKey
+                    consecutiveBackAttemptsForReason = 1
+                }
+
+                // If in-app Back did not exit the restricted tab after two attempts, escalate to shield.
+                if (consecutiveBackAttemptsForReason >= 3) {
+                    consecutiveBackAttemptsForReason = 0
+                    showAppShield(
+                        targetPkg = pkg,
+                        appLabel = decision.title,
+                        mode = ShieldMode.FOCUSED_CONTENT,
+                        reasonDetail = reasonDetail
+                    )
+                } else {
+                    mainHandler.post {
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                    }
+                }
+            }
+            RestrictionEnforcementAction.SHOW_SHIELD -> {
+                showAppShield(
+                    targetPkg = pkg,
+                    appLabel = decision.title,
+                    mode = ShieldMode.FOCUSED_CONTENT,
+                    reasonDetail = reasonDetail
+                )
+            }
+        }
+    }
+
+    private fun formatFocusedReasonDetail(decision: FocusedContentDecision): String {
+        return when (decision.reasonKey) {
+            FocusedContentRuleEngine.REASON_YOUTUBE_SHORTS ->
+                getString(R.string.focused_shield_reason_youtube_shorts)
+            FocusedContentRuleEngine.REASON_YOUTUBE_CHANNEL ->
+                getString(R.string.focused_shield_reason_youtube_channel, decision.detail)
+            FocusedContentRuleEngine.REASON_INSTAGRAM_REELS ->
+                getString(R.string.focused_shield_reason_instagram_reels)
+            FocusedContentRuleEngine.REASON_FACEBOOK_REELS ->
+                getString(R.string.focused_shield_reason_facebook_reels)
+            FocusedContentRuleEngine.REASON_SNAPCHAT_SPOTLIGHT ->
+                getString(R.string.focused_shield_reason_snapchat_spotlight)
+            FocusedContentRuleEngine.REASON_BROWSER_WEBSITE ->
+                getString(R.string.focused_shield_reason_browser_site, decision.detail)
+            else -> decision.detail
+        }
+    }
+
     companion object {
         private const val FOCUS_TOAST_THROTTLE_MS = 1_500L
         private const val OVERLAY_FALLBACK_VERIFY_MS = 650L
         private const val SHIELD_DEDUPE_WINDOW_MS = 650L
+        private const val FOCUSED_CONTENT_THROTTLE_MS = 180L
+        private const val FOCUSED_BACK_COOLDOWN_MS = 650L
+        private const val YOUTUBE_METADATA_RECHECK_MS = 450L
+        private const val YOUTUBE_MINIPLAYER_FOLLOWUP_MS = 380L
+        private const val YOUTUBE_PIP_INSPECT_THROTTLE_MS = 220L
+        private const val YOUTUBE_PIP_ACTION_COOLDOWN_MS = 900L
+        private const val YOUTUBE_PIP_FOLLOWUP_MS = 650L
+        private const val YOUTUBE_TOAST_THROTTLE_MS = 2_500L
+        private const val MAX_YOUTUBE_PIP_ATTEMPTS = 4
 
         @Volatile
         private var activeInstance: WeakReference<GuardAccessibilityService>? = null
+
+        fun isServiceConnected(): Boolean = activeInstance?.get() != null
+
+        fun requestFocusedContentSync() {
+            val svc = activeInstance?.get() ?: return
+            val settings = svc.latestPrefs.focusedContentSettings
+            val targets = FocusedContentRuleEngine.activeTargetPackages(settings)
+            val enableYouTubeWindows = svc.isYouTubeFocusActive(settings)
+            svc.latestFocusedTargetPackages = targets
+            svc.lastYouTubeWindowsEnabled = enableYouTubeWindows
+            svc.syncAccessibilityEventMask(
+                enableContentEvents = targets.isNotEmpty(),
+                enableYouTubeWindows = enableYouTubeWindows
+            )
+            svc.reevaluateFocusedContentIfRelevant()
+        }
 
         fun requestGoHome(): Boolean {
             val svc = activeInstance?.get() ?: return false

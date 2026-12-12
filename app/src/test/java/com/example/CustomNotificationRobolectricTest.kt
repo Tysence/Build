@@ -192,7 +192,7 @@ class CustomNotificationRobolectricTest {
 
         val migratedDb = Room.databaseBuilder(app, IsleDatabase::class.java, dbFile.absolutePath)
             .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-            .addMigrations(IsleDatabase.MIGRATION_8_9)
+            .addMigrations(IsleDatabase.MIGRATION_8_9, IsleDatabase.MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
 

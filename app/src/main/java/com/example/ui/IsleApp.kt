@@ -131,6 +131,11 @@ import com.example.ui.theme.LocalIsleDesign
 import com.example.ui.theme.MotionPolicy
 import java.util.Locale
 
+import com.example.domain.focused.FocusedContentStatus
+import com.example.ui.screens.focused.FocusedContentScreen
+
+const val ROUTE_FOCUSED_CONTENT = "focused_content"
+
 private enum class IsleTab(
     val route: String,
     @StringRes val labelRes: Int,
@@ -240,6 +245,7 @@ fun IsleApp(
                             appLockState = appLockState,
                             viewModel = viewModel,
                             onOpenUsageSettings = onOpenUsageSettings,
+                            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                             onRequestToggleAppLock = onRequestToggleAppLock
                         )
                     }
@@ -443,6 +449,7 @@ private fun MainIsleShell(
     appLockState: AppLockUiState,
     viewModel: IsleViewModel,
     onOpenUsageSettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onRequestToggleAppLock: (Boolean) -> Unit
 ) {
     val navController = rememberNavController()
@@ -454,7 +461,8 @@ private fun MainIsleShell(
     var planSubpageActive by remember { mutableStateOf(false) }
     val isNotesOpen by viewModel.isNotesOpen.collectAsStateWithLifecycle()
     val pendingWidgetTabRoute by viewModel.pendingWidgetTabRoute.collectAsStateWithLifecycle()
-    val showBottomChrome = !(currentRoute == IsleTab.SETTINGS.route && settingsSubpageActive) &&
+    val showBottomChrome = currentRoute != ROUTE_FOCUSED_CONTENT &&
+        !(currentRoute == IsleTab.SETTINGS.route && settingsSubpageActive) &&
         !(currentRoute == IsleTab.STATS.route && statsSubpageActive) &&
         !(currentRoute == IsleTab.PLAN.route && (planSubpageActive || isNotesOpen))
 
@@ -544,6 +552,7 @@ private fun MainIsleShell(
                         appLockState = appLockState,
                         viewModel = viewModel,
                         onOpenUsageSettings = onOpenUsageSettings,
+                        onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                         onRequestToggleAppLock = onRequestToggleAppLock,
                         onNavigateToTab = ::navigateToTab,
                         minimalBackToToday = null,
@@ -609,6 +618,7 @@ private fun MainIsleShell(
                     appLockState = appLockState,
                     viewModel = viewModel,
                     onOpenUsageSettings = onOpenUsageSettings,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                     onRequestToggleAppLock = onRequestToggleAppLock,
                     onNavigateToTab = ::navigateToTab,
                     minimalBackToToday = null,
@@ -669,6 +679,7 @@ private fun MainIsleShell(
                     appLockState = appLockState,
                     viewModel = viewModel,
                     onOpenUsageSettings = onOpenUsageSettings,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                     onRequestToggleAppLock = onRequestToggleAppLock,
                     onNavigateToTab = ::navigateToTab,
                     minimalBackToToday = { navigateToTab(IsleTab.TREND) },
@@ -722,6 +733,7 @@ private fun MainIsleShell(
                     appLockState = appLockState,
                     viewModel = viewModel,
                     onOpenUsageSettings = onOpenUsageSettings,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                     onRequestToggleAppLock = onRequestToggleAppLock,
                     onNavigateToTab = ::navigateToTab,
                     minimalBackToToday = null,
@@ -997,6 +1009,7 @@ private fun IsleNavHost(
     appLockState: AppLockUiState,
     viewModel: IsleViewModel,
     onOpenUsageSettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onRequestToggleAppLock: (Boolean) -> Unit,
     onNavigateToTab: (IsleTab) -> Unit,
     minimalBackToToday: (() -> Unit)?,
@@ -1109,6 +1122,7 @@ private fun IsleNavHost(
         ) {
             composable(IsleTab.TREND.route) {
                 val isRefreshingUsage by viewModel.isRefreshingUsage.collectAsStateWithLifecycle()
+                val focusedState by viewModel.focusedContentState.collectAsStateWithLifecycle()
                 TodayScreen(
                     state = state,
                     isRefreshing = isRefreshingUsage,
@@ -1120,10 +1134,40 @@ private fun IsleNavHost(
                     onRemoveAppLimit = { pkg -> viewModel.removeAppLimit(pkg) },
                     onSetAppBlocked = { pkg, label, blocked -> viewModel.setAppBlocked(pkg, label, blocked) },
                     onTrendRangeChanged = { range -> viewModel.setLastTrendRange(range) },
+                    isFocusedContentActive = focusedState.overallStatus == FocusedContentStatus.ACTIVE,
+                    onOpenFocusedContent = {
+                        navController.navigate(ROUTE_FOCUSED_CONTENT) {
+                            launchSingleTop = true
+                        }
+                    },
                     onOpenPlan = { onNavigateToTab(IsleTab.PLAN) },
                     onOpenIsland = { onNavigateToTab(IsleTab.ISLAND) },
                     onOpenStats = { onNavigateToTab(IsleTab.STATS) },
                     onOpenSettings = { onNavigateToTab(IsleTab.SETTINGS) }
+                )
+            }
+            composable(ROUTE_FOCUSED_CONTENT) {
+                val focusedState by viewModel.focusedContentState.collectAsStateWithLifecycle()
+                FocusedContentScreen(
+                    state = focusedState,
+                    onBack = { navController.popBackStack() },
+                    onRefreshEnvironment = { viewModel.refreshFocusedContentEnvironment() },
+                    onMarkAccessibilityExplained = { viewModel.markFocusedAccessibilityExplained() },
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onToggleYoutubeEnabled = { viewModel.setFocusedYoutubeEnabled(it) },
+                    onToggleYoutubeBlockShorts = { viewModel.setFocusedYoutubeBlockShorts(it) },
+                    onToggleYoutubeApprovedOnly = { viewModel.setFocusedYoutubeApprovedChannelsOnly(it) },
+                    onAddYoutubeChannel = { raw, name, cb -> viewModel.addFocusedYoutubeChannel(raw, name, cb) },
+                    onRemoveYoutubeChannel = { id -> viewModel.removeFocusedYoutubeChannel(id) },
+                    onToggleSocialEnabled = { viewModel.setFocusedSocialEnabled(it) },
+                    onToggleInstagramReels = { viewModel.setFocusedInstagramBlockReels(it) },
+                    onToggleFacebookReels = { viewModel.setFocusedFacebookBlockReels(it) },
+                    onToggleSnapchatSpotlight = { viewModel.setFocusedSnapchatBlockSpotlight(it) },
+                    onToggleBrowserEnabled = { viewModel.setFocusedBrowserEnabled(it) },
+                    onSelectBrowserMode = { viewModel.setFocusedBrowserMode(it) },
+                    onAddWebsite = { raw, type, cb -> viewModel.addFocusedWebsite(raw, type, cb) },
+                    onUpdateWebsite = { id, raw, type, cb -> viewModel.updateFocusedWebsite(id, raw, type, cb) },
+                    onRemoveWebsite = { id -> viewModel.removeFocusedWebsite(id) }
                 )
             }
             composable(IsleTab.PLAN.route) {

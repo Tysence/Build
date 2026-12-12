@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Build</string>
-    <string name="app_version_footer">BUILD v12.5.0</string>
+    <string name="app_version_footer">BUILD v15.6.3</string>
 
     <!-- Navigation -->
     <string name="nav_trend">Tendencia</string>
@@ -222,7 +222,7 @@
     <string name="privacy_stored_body">• Totales diarios, límites y resumen de apps principales (base de datos Room)\n• Tu lista de apps esenciales excluidas y piezas de la isla (base de datos Room)\n• Energía guardada, monedas, expansión de la isla, estilo y foto de perfil local (DataStore y archivos de la app)\n\nNada sale de tu teléfono: Build no tiene permiso de INTERNET, ni cuentas, ni analíticas, ni anuncios, y la copia en la nube de Android está desactivada.</string>
     <string name="about_title">Acerca de Build</string>
     <string name="about_tagline">Un santuario de tiempo de pantalla 100% sin conexión donde los días tranquilos hacen crecer una isla voxel.</string>
-    <string name="about_version_label">Versión 12.5.0 • 100% En tu dispositivo</string>
+    <string name="about_version_label">Versión 15.6.3 • 100% En tu dispositivo</string>
 
     <!-- Excluded Apps Sheet -->
     <string name="excluded_title">Excluir Apps Esenciales</string>
@@ -562,15 +562,16 @@
     <string name="privacy_footer_body">Build no tiene permiso de internet, ni cuentas, ni analíticas, y la copia en la nube de Android está desactivada. Todo vive en privado en tu teléfono.</string>
 
     <!-- About Subpage -->
-    <string name="about_typewriter_headline">Hábitos tranquilos, un día sereno a la vez.</string>
-    <string name="about_typewriter_story">Build nació con una idea sencilla: las apps de tiempo de pantalla no deben regañarte ni recopilar tus datos. Mantén la calma, guarda energía y da forma a una isla tranquila totalmente sin conexión.</string>
-    <string name="about_share_text">Build — un rastreador de tiempo de pantalla 100% sin conexión y constructor de islas isométricas hecho por Tysence.</string>
+    <string name="about_typewriter_headline">Por cada momento dedicado a mejorar.</string>
+    <string name="about_typewriter_story">Empezó con una idea sencilla: una app de enfoque para ayudarme a ser más productivo. Pero a medida que la idea crecía, también lo hizo Build. Lo que comenzó como algo pequeño evolucionó poco a poco en un proyecto mucho más grande, con innumerables funciones, una isla interactiva y meses de aprendizaje, experimentación, tiempo y esfuerzo. Más de lo que imaginé al principio, Build se convirtió en un proyecto en el que lo puse todo.</string>
+    <string name="about_share_text">Estoy aprovechando mejor mi tiempo con Build — una app de Android sin conexión que reúne conciencia del tiempo de pantalla, trabajo enfocado, planificación diaria y una isla que crece con tu progreso. Convierte tu tiempo en algo significativo: https://github.com/Tysence/Build/tree/main</string>
+    <string name="about_github_button">GitHub</string>
     <string name="about_licenses_short">Licencias</string>
     <string name="about_share_button">Compartir</string>
     <string name="about_made_by_prefix">Hecho con ☕ por</string>
     <string name="about_maker_name">@Tysence</string>
-    <string name="about_version_short">v12.5.0</string>
-    <string name="about_license_footer">© Tysence. Build es 100% sin conexión y sin rastreo. Incluye Mykonos Island Voxels de boona13 (MIT). Toca para ver licencias.</string>
+    <string name="about_version_short">v15.6.3</string>
+    <string name="about_license_footer">© 2026 Tysence. Build se distribuye bajo la PolyForm Noncommercial License 1.0.0, con términos adicionales y sin garantía. Toca para leer la licencia.</string>
 
     <!-- Minimal Style -->
     <string name="minimal_menu_more">Más opciones</string>
@@ -609,7 +610,7 @@
     <string name="block_app_status_blocked">Bloqueada</string>
     <string name="block_app_action_block">Bloquear</string>
     <string name="block_app_action_unblock">Desbloquear</string>
-    <string name="guard_accessibility_description">Build solo ve qué app está en primer plano. Nunca lee tu pantalla.</string>
+    <string name="guard_accessibility_description">Comprueba la app activa para límites diarios y sesiones de enfoque y, solo si activas Contenido Enfocado, filtra localmente distracciones seleccionadas (YouTube Shorts, Reels/Spotlight o URLs en navegadores). Nunca lee contraseñas ni mensajes ni envía datos fuera del dispositivo.</string>
     <string name="guard_permission_card_title">Activar protección de apps</string>
     <string name="guard_permission_card_cta">Abrir ajustes de accesibilidad</string>
     <string name="focus_bounce_toast">Enfoque en curso, quedan %1$s</string>
@@ -926,4 +927,140 @@
     <string name="custom_notifications_am">AM</string>
     <string name="custom_notifications_pm">PM</string>
     <string name="custom_notifications_summary_total">%1$d guardadas</string>
+
+    <!-- Contenido Enfocado -->
+    <string name="focused_content_title">Contenido Enfocado</string>
+    <string name="focused_content_subtitle">Restringe secciones que distraen dentro de apps compatibles manteniendo el contenido productivo. Funciona 100% sin conexión.</string>
+    <string name="focused_content_entry_cd">Abrir Contenido Enfocado</string>
+    <string name="focused_content_minimal_menu_subtitle">Reglas de YouTube, redes y navegador</string>
+    <string name="focused_content_minimal_menu_active_subtitle">Activo · YouTube, redes y navegador</string>
+
+    <!-- Pantalla de bloqueo de Contenido Enfocado -->
+    <string name="blocked_focused_content_title">%1$s restringido</string>
+    <string name="focused_shield_reason_youtube_shorts">YouTube Shorts está restringido por tus reglas de Contenido Enfocado.</string>
+    <string name="focused_shield_reason_youtube_channel">Este vídeo o canal de YouTube (%1$s) no está en tu lista de canales aprobados.</string>
+    <string name="focused_shield_reason_instagram_reels">Instagram Reels está restringido por tus reglas de Contenido Enfocado.</string>
+    <string name="focused_shield_reason_facebook_reels">Facebook Reels está restringido por tus reglas de Contenido Enfocado.</string>
+    <string name="focused_shield_reason_snapchat_spotlight">Snapchat Spotlight está restringido por tus reglas de Contenido Enfocado.</string>
+    <string name="focused_shield_reason_browser_site">%1$s está restringido por tus reglas de Enfoque del Navegador.</string>
+
+    <!-- Estados de Contenido Enfocado -->
+    <string name="focused_status_active">Activo</string>
+    <string name="focused_status_inactive">Inactivo</string>
+    <string name="focused_status_permission_required">Permiso requerido</string>
+    <string name="focused_status_unsupported">No compatible</string>
+    <string name="focused_status_service_unavailable">Servicio no disponible</string>
+
+    <!-- Resumen de Contenido Enfocado -->
+    <string name="focused_overview_status_title">Estado de protección</string>
+    <string name="focused_overview_status_active_desc">Las reglas locales permanentes se ejecutan de forma independiente a las sesiones de enfoque y sobreviven a reinicios.</string>
+    <string name="focused_overview_status_inactive_desc">Activa cualquier categoría abajo para restringir contenido distractor en apps compatibles.</string>
+    <string name="focused_overview_status_permission_desc">Se requiere permiso de Accesibilidad para que Build detecte y bloquee secciones restringidas.</string>
+    <string name="focused_overview_status_service_unavailable_desc">La accesibilidad está activada en ajustes, pero Android aún no ha conectado el servicio. Desactiva y vuelve a activar Build en Accesibilidad si persiste.</string>
+    <string name="focused_overview_status_unsupported_desc">Ninguna de las apps activadas o navegadores compatibles está instalada actualmente en este dispositivo.</string>
+
+    <string name="focused_permission_card_title">Permiso de Accesibilidad</string>
+    <string name="focused_permission_granted_desc">Conectado y listo. Build solo inspecciona las apps compatibles que actives y nunca sale de tu dispositivo.</string>
+    <string name="focused_permission_missing_desc">Necesario para detectar Shorts, Reels, Spotlight y barras de direcciones de navegadores sin conexión.</string>
+    <string name="focused_permission_reconnecting_desc">Activado en ajustes de Android, esperando a que el servicio del sistema se conecte.</string>
+    <string name="focused_permission_action_enable">Revisar y activar</string>
+    <string name="focused_permission_action_settings">Abrir ajustes de Accesibilidad</string>
+
+    <string name="focused_permission_dialog_title">Cómo usa Build la Accesibilidad</string>
+    <string name="focused_permission_dialog_body">Para filtrar contenido distractor sin conexión a internet ni VPN, Build usa el Servicio de Accesibilidad de Android estrictamente en tu dispositivo:\n\n• Solo inspecciona las apps que actives explícitamente (YouTube, Instagram, Facebook, Snapchat o navegadores compatibles).\n• Nunca lee contraseñas, mensajes, apps bancarias ni otras pantallas.\n• Cero recopilación de datos, cero analíticas y cero acceso a la red.\n\nPuedes revocar este permiso en los Ajustes de Android en cualquier momento.</string>
+    <string name="focused_permission_dialog_continue">Continuar a Ajustes</string>
+    <string name="focused_permission_dialog_cancel">Cancelar</string>
+
+    <string name="focused_categories_section">Categorías</string>
+    <string name="focused_configure_cta">Configurar</string>
+    <string name="focused_always_on_note">Las reglas de Contenido Enfocado son permanentes: siguen activas fuera de las sesiones de enfoque, durante el Modo Vacaciones y tras reiniciar el dispositivo hasta que las desactives.</string>
+
+    <!-- Categoría: Enfoque de YouTube -->
+    <string name="focused_youtube_title">Enfoque de YouTube</string>
+    <string name="focused_youtube_subtitle">Bloquea Shorts y limita la reproducción a canales aprobados.</string>
+    <string name="focused_youtube_enable_title">Activar Enfoque de YouTube</string>
+    <string name="focused_youtube_enable_desc">Aplica tus reglas de YouTube siempre que la app esté abierta.</string>
+    <string name="focused_youtube_block_shorts_title">Restringir YouTube Shorts</string>
+    <string name="focused_youtube_block_shorts_desc">Sale automáticamente del reproductor y feed de Shorts dentro de la app de YouTube.</string>
+    <string name="focused_youtube_approved_only_title">Restringir canales no aprobados</string>
+    <string name="focused_youtube_approved_only_desc">Filtrado aproximado en páginas de vídeo que bloquea cuando el nombre del canal visible no está en tu lista aprobada.</string>
+    <string name="focused_youtube_approved_channels_section">Canales aprobados</string>
+    <string name="focused_youtube_add_channel_cta">Añadir canal</string>
+    <string name="focused_youtube_channel_input_label">URL del canal, @usuario o ID UC</string>
+    <string name="focused_youtube_channel_input_hint">p. ej. @veritasium o youtube.com/@veritasium</string>
+    <string name="focused_youtube_channel_name_label">Nombre visible (opcional)</string>
+    <string name="focused_youtube_channel_name_hint">Título exacto del canal mostrado en YouTube</string>
+    <string name="focused_youtube_channels_empty">Aún no hay canales aprobados. Añade @usuarios, enlaces de canal o IDs UC para crear tu lista.</string>
+    <string name="focused_youtube_empty_approved_warning">Aún no hay canales aprobados guardados. Añade al menos uno para que el bloqueo reconozca creadores permitidos.</string>
+    <string name="focused_youtube_remove_channel_cd">Eliminar canal %1$s</string>
+    <string name="focused_youtube_error_empty">Introduce una URL de canal de YouTube, @usuario o ID de canal.</string>
+    <string name="focused_youtube_error_not_youtube">Introduce un enlace válido de youtube.com, @usuario o ID UC.</string>
+    <string name="focused_youtube_error_video_url">Los enlaces de vídeos, Shorts o listas no son canales. Introduce la URL o @usuario del canal.</string>
+    <string name="focused_youtube_error_invalid">Formato de canal no reconocido. Usa @usuario, ID UC… o youtube.com/@usuario.</string>
+    <string name="focused_youtube_error_duplicate">Este canal de YouTube ya está en tu lista aprobada.</string>
+    <string name="focused_youtube_summary_rules">%1$s · %2$d aprobados</string>
+    <string name="focused_youtube_summary_shorts_only">Shorts bloqueados</string>
+    <string name="focused_youtube_summary_channels_only">Solo canales aprobados</string>
+    <string name="focused_youtube_summary_both">Shorts y no aprobados bloqueados</string>
+    <string name="focused_youtube_summary_none">Sin reglas seleccionadas</string>
+    <string name="focused_content_beta_badge">Beta</string>
+    <string name="focused_youtube_toast_unapproved">Vídeo restringido por Enfoque de YouTube. YouTube sigue abierto para navegar.</string>
+    <string name="focused_youtube_toast_unverified">Vídeo restringido porque no se pudo verificar su canal.</string>
+    <string name="focused_youtube_toast_shorts">YouTube Shorts está restringido por Contenido Enfocado.</string>
+    <string name="focused_youtube_toast_pip">Imagen en imagen de YouTube restringido. Para bloquearlo por completo, desactiva PiP en Ajustes de Android → Apps → YouTube.</string>
+    <string name="focused_youtube_limitation_title">Notas de detección y PiP en YouTube</string>
+    <string name="focused_youtube_limitation_body">Enfoque de YouTube restringe únicamente la reproducción no permitida (Shorts y vídeos de canales no aprobados o no verificados) manteniendo YouTube abierto para navegar. YouTube no expone IDs UC internos a la Accesibilidad de Android, por lo que Build compara el @usuario exacto o el nombre completo exacto y bloquea si no puede verificar el canal. En Imagen en imagen (PiP), Android no permite revocar el permiso PiP de YouTube y YouTube oculta la identidad del canal en PiP; Build intenta cerrar la ventana PiP mediante Accesibilidad, y para un bloqueo garantizado puedes desactivar PiP en Ajustes de Android → Apps → YouTube → Imagen en imagen.</string>
+    <string name="focused_app_installed_version">Instalada · v%1$s</string>
+    <string name="focused_app_installed_plain">Instalada</string>
+    <string name="focused_app_not_installed">No instalada en este dispositivo</string>
+
+    <!-- Categoría: Enfoque de Redes Sociales -->
+    <string name="focused_social_title">Enfoque de Redes Sociales</string>
+    <string name="focused_social_subtitle">Bloquea Instagram Reels, Facebook Reels y Snapchat Spotlight.</string>
+    <string name="focused_social_enable_title">Activar Enfoque de Redes Sociales</string>
+    <string name="focused_social_enable_desc">Restringe vídeos cortos manteniendo mensajes, perfiles y funciones normales disponibles.</string>
+    <string name="focused_social_platforms_section">Apps compatibles</string>
+    <string name="focused_social_instagram_title">Instagram — Restringir Reels</string>
+    <string name="focused_social_instagram_desc">Sale de la pestaña y visor de Reels sin bloquear mensajes, cámara ni perfiles.</string>
+    <string name="focused_social_facebook_title">Facebook — Restringir Reels</string>
+    <string name="focused_social_facebook_desc">Sale de Facebook Reels manteniendo Grupos, Eventos y Marketplace accesibles.</string>
+    <string name="focused_social_snapchat_title">Snapchat — Restringir Spotlight</string>
+    <string name="focused_social_snapchat_desc">Sale de Spotlight manteniendo Snaps y Chats disponibles.</string>
+    <string name="focused_social_summary_count">%1$d de 3 apps activadas</string>
+    <string name="focused_social_limitation_title">Limitaciones de plataforma</string>
+    <string name="focused_social_limitation_body">Build detecta Reels y Spotlight localmente mediante identificadores de vista y pestañas de Accesibilidad. Si Instagram, Facebook o Snapchat rediseñan su interfaz en el futuro, la detección podría requerir una actualización de Build. Las apps no instaladas aparecen como No compatibles.</string>
+
+    <!-- Categoría: Enfoque del Navegador -->
+    <string name="focused_browser_title">Enfoque del Navegador</string>
+    <string name="focused_browser_subtitle">Filtra sitios web con Lista de bloqueo o Lista permitida en navegadores compatibles.</string>
+    <string name="focused_browser_enable_title">Activar Enfoque del Navegador</string>
+    <string name="focused_browser_enable_desc">Inspecciona localmente la barra de direcciones de navegadores compatibles y bloquea dominios restringidos.</string>
+    <string name="focused_browser_mode_section">Modo de filtrado</string>
+    <string name="focused_browser_mode_blocklist">Lista de bloqueo</string>
+    <string name="focused_browser_mode_allowlist">Lista permitida</string>
+    <string name="focused_browser_mode_blocklist_desc">Todos los sitios están permitidos excepto los de tu Lista de bloqueo. Los dominios en Lista permitida actúan como excepciones.</string>
+    <string name="focused_browser_mode_allowlist_desc">Solo los dominios de tu Lista permitida pueden visitarse en navegadores compatibles. Cualquier otro sitio se bloquea.</string>
+    <string name="focused_browser_lists_section">Sitios web gestionados</string>
+    <string name="focused_browser_tab_blocklist">Bloqueados (%1$d)</string>
+    <string name="focused_browser_tab_allowlist">Permitidos (%1$d)</string>
+    <string name="focused_browser_add_site_cta">Añadir sitio web</string>
+    <string name="focused_browser_edit_site_title">Editar sitio web</string>
+    <string name="focused_browser_add_site_title">Añadir sitio web</string>
+    <string name="focused_browser_site_input_label">Dominio o URL del sitio web</string>
+    <string name="focused_browser_site_input_hint">p. ej. reddit.com o x.com</string>
+    <string name="focused_browser_save_cta">Guardar</string>
+    <string name="focused_browser_cancel_cta">Cancelar</string>
+    <string name="focused_browser_edit_site_cd">Editar %1$s</string>
+    <string name="focused_browser_remove_site_cd">Eliminar %1$s</string>
+    <string name="focused_browser_blocklist_empty">Aún no hay sitios bloqueados. Añade dominios como reddit.com o tiktok.com.</string>
+    <string name="focused_browser_allowlist_empty">Aún no hay sitios permitidos. Añade dominios productivos como wikipedia.org o docs.google.com.</string>
+    <string name="focused_browser_error_empty">Introduce un dominio o URL de sitio web.</string>
+    <string name="focused_browser_error_invalid">Introduce un dominio válido como example.com (sin espacios).</string>
+    <string name="focused_browser_error_duplicate">Este dominio ya está en esta lista.</string>
+    <string name="focused_browser_supported_section">Navegadores compatibles detectados</string>
+    <string name="focused_browser_none_installed">No se detectó ningún navegador compatible en este dispositivo. Instala Chrome, Firefox, Brave, Edge, Opera, Vivaldi, Samsung Internet o DuckDuckGo.</string>
+    <string name="focused_browser_summary_blocklist">Bloqueo · %1$d bloqueados</string>
+    <string name="focused_browser_summary_allowlist">Permitidos · %1$d permitidos</string>
+    <string name="focused_browser_limitation_title">Notas del filtrado sin conexión</string>
+    <string name="focused_browser_limitation_body">Para funcionar 100% sin conexión ni permisos de internet o VPN, Enfoque del Navegador lee únicamente la barra de direcciones de navegadores Android compatibles mediante Accesibilidad. No puede filtrar WebViews integrados dentro de otras apps, pestañas personalizadas sin barra de URL visible ni navegadores no compatibles.</string>
 </resources>

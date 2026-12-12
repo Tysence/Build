@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Build</string>
-    <string name="app_version_footer">BUILD v12.5.0</string>
+    <string name="app_version_footer">BUILD v15.6.3</string>
 
     <!-- Navigation -->
     <string name="nav_trend">Trend</string>
@@ -222,7 +222,7 @@
     <string name="privacy_stored_body">• Daily screen-time totals, limits, and top app summaries (Room database)\n• Your excluded essential app package list and placed island pieces (Room database)\n• Banked energy, coins, island expansion, style, and local profile photo (DataStore &amp; app files)\n\nNothing ever leaves your phone: Build has no INTERNET permission, no accounts, no analytics, no ads, and Android cloud backup is disabled.</string>
     <string name="about_title">About Build</string>
     <string name="about_tagline">A calm, 100% offline screen-time sanctuary where mindful days slowly grow a voxel island.</string>
-    <string name="about_version_label">Version 12.5.0 • 100% On-Device</string>
+    <string name="about_version_label">Version 15.6.3 • 100% On-Device</string>
 
     <!-- Excluded Apps Sheet -->
     <string name="excluded_title">Exclude Essential Apps</string>
@@ -562,15 +562,16 @@
     <string name="privacy_footer_body">Build has no internet permission, no accounts, no analytics, and Android cloud backup is disabled. Everything lives privately on your phone.</string>
 
     <!-- About Subpage -->
-    <string name="about_typewriter_headline">Quiet habits, built one calm day at a time.</string>
-    <string name="about_typewriter_story">Build began with a simple idea: screen-time tools shouldn\'t scold you or harvest your data. Stay mindful, bank calm energy, and shape a peaceful island entirely offline.</string>
-    <string name="about_share_text">Build — a 100% offline screen-time tracker and cozy isometric island builder made by Tysence.</string>
+    <string name="about_typewriter_headline">For every moment spent becoming better.</string>
+    <string name="about_typewriter_story">It started with a simple idea: a focus app to help me stay productive. But as the idea grew, so did Build. What began as something small gradually evolved into a much bigger project, with countless features, an interactive island, and months of learning, experimentation, time, and effort. More than I initially imagined, Build became a project I poured myself into.</string>
+    <string name="about_share_text">I\'m making my time count with Build — an offline-first Android app that brings together screen-time awareness, focused work, daily planning, and an island that grows with your progress. Turn your time into something meaningful: https://github.com/Tysence/Build/tree/main</string>
+    <string name="about_github_button">GitHub</string>
     <string name="about_licenses_short">Licenses</string>
     <string name="about_share_button">Share</string>
     <string name="about_made_by_prefix">Made with ☕ by</string>
     <string name="about_maker_name">@Tysence</string>
-    <string name="about_version_short">v12.5.0</string>
-    <string name="about_license_footer">© Tysence. Build is 100% offline with zero tracking. Includes Mykonos Island Voxels by boona13 (MIT). Tap to read licenses.</string>
+    <string name="about_version_short">v15.6.3</string>
+    <string name="about_license_footer">© 2026 Tysence. Build is made available under the PolyForm Noncommercial License 1.0.0, with additional terms, and comes with no warranty. Tap to read the license.</string>
 
     <!-- Minimal Style -->
     <string name="minimal_menu_more">More options</string>
@@ -609,7 +610,7 @@
     <string name="block_app_status_blocked">Blocked</string>
     <string name="block_app_action_block">Block</string>
     <string name="block_app_action_unblock">Unblock</string>
-    <string name="guard_accessibility_description">Build only sees which app is in front. It never reads your screen.</string>
+    <string name="guard_accessibility_description">Checks the active app for daily limits and Focus timers, and—only when you enable Focused Content—locally filters selected distractions (YouTube Shorts, Reels/Spotlight, or browser URLs). Never reads passwords, messages, or sends data off your device.</string>
     <string name="guard_permission_card_title">Enable app protection</string>
     <string name="guard_permission_card_cta">Open Accessibility Settings</string>
     <string name="focus_bounce_toast">Focus in progress, %1$s left</string>
@@ -942,4 +943,140 @@
     <string name="widget_preview_focus_week_value">Week  12h 40m</string>
     <string name="widget_preview_focus_month_value">Month  48h 20m</string>
     <string name="widget_preview_focus_streak_value">7</string>
+
+    <!-- Focused Content -->
+    <string name="focused_content_title">Focused Content</string>
+    <string name="focused_content_subtitle">Restrict distracting feeds inside supported apps while keeping productive content accessible. Runs 100% offline.</string>
+    <string name="focused_content_entry_cd">Open Focused Content</string>
+    <string name="focused_content_minimal_menu_subtitle">YouTube, social feeds &amp; browser rules</string>
+    <string name="focused_content_minimal_menu_active_subtitle">Active · YouTube, social &amp; browser</string>
+
+    <!-- Focused Content Shield -->
+    <string name="blocked_focused_content_title">%1$s restricted</string>
+    <string name="focused_shield_reason_youtube_shorts">YouTube Shorts is restricted by your Focused Content rules.</string>
+    <string name="focused_shield_reason_youtube_channel">This YouTube video or channel (%1$s) is not on your approved channels list.</string>
+    <string name="focused_shield_reason_instagram_reels">Instagram Reels is restricted by your Focused Content rules.</string>
+    <string name="focused_shield_reason_facebook_reels">Facebook Reels is restricted by your Focused Content rules.</string>
+    <string name="focused_shield_reason_snapchat_spotlight">Snapchat Spotlight is restricted by your Focused Content rules.</string>
+    <string name="focused_shield_reason_browser_site">%1$s is restricted by your Browser Focus rules.</string>
+
+    <!-- Focused Content Status Labels -->
+    <string name="focused_status_active">Active</string>
+    <string name="focused_status_inactive">Inactive</string>
+    <string name="focused_status_permission_required">Permission Required</string>
+    <string name="focused_status_unsupported">Unsupported</string>
+    <string name="focused_status_service_unavailable">Service Unavailable</string>
+
+    <!-- Focused Content Overview -->
+    <string name="focused_overview_status_title">Protection Status</string>
+    <string name="focused_overview_status_active_desc">Permanent on-device rules are running independently of Focus sessions and survive restarts.</string>
+    <string name="focused_overview_status_inactive_desc">Turn on any category below to restrict distracting content inside supported apps.</string>
+    <string name="focused_overview_status_permission_desc">Accessibility permission is required before Build can detect and block restricted sections.</string>
+    <string name="focused_overview_status_service_unavailable_desc">Accessibility is enabled in settings, but Android has not connected the service yet. Toggle Build off and on in Accessibility settings if this persists.</string>
+    <string name="focused_overview_status_unsupported_desc">None of the enabled apps or supported browsers are currently installed on this device.</string>
+
+    <string name="focused_permission_card_title">Accessibility Permission</string>
+    <string name="focused_permission_granted_desc">Connected and ready. Build inspects only the supported apps you enable and never leaves your device.</string>
+    <string name="focused_permission_missing_desc">Required to detect Shorts, Reels, Spotlight, and supported browser URL bars offline.</string>
+    <string name="focused_permission_reconnecting_desc">Enabled in Android settings, waiting for the system accessibility service to bind.</string>
+    <string name="focused_permission_action_enable">Review &amp; Enable</string>
+    <string name="focused_permission_action_settings">Open Accessibility Settings</string>
+
+    <string name="focused_permission_dialog_title">How Build uses Accessibility</string>
+    <string name="focused_permission_dialog_body">To filter distracting content without any internet connection or VPN, Build uses Android\'s Accessibility Service strictly on-device:\n\n• Only inspects apps you explicitly enable (YouTube, Instagram, Facebook, Snapchat, or supported browsers).\n• Never reads password fields, messages, banking apps, or unrelated screens.\n• Zero data collection, zero analytics, and zero network access.\n\nYou can revoke this permission in Android Settings at any time.</string>
+    <string name="focused_permission_dialog_continue">Continue to Settings</string>
+    <string name="focused_permission_dialog_cancel">Cancel</string>
+
+    <string name="focused_categories_section">Categories</string>
+    <string name="focused_configure_cta">Configure</string>
+    <string name="focused_always_on_note">Focused Content rules are permanent—they stay active outside Focus sessions, during Vacation Mode, and after device restarts until you turn them off.</string>
+
+    <!-- Category: YouTube Focus -->
+    <string name="focused_youtube_title">YouTube Focus</string>
+    <string name="focused_youtube_subtitle">Block Shorts and limit viewing to approved channels.</string>
+    <string name="focused_youtube_enable_title">Enable YouTube Focus</string>
+    <string name="focused_youtube_enable_desc">Apply your YouTube rules whenever YouTube is open.</string>
+    <string name="focused_youtube_block_shorts_title">Restrict YouTube Shorts</string>
+    <string name="focused_youtube_block_shorts_desc">Automatically exits the Shorts player and Shorts feed inside the YouTube app.</string>
+    <string name="focused_youtube_approved_only_title">Restrict unapproved channels</string>
+    <string name="focused_youtube_approved_only_desc">Best-effort filtering on video watch pages that blocks videos when the visible channel name isn\'t in your approved list.</string>
+    <string name="focused_youtube_approved_channels_section">Approved Channels</string>
+    <string name="focused_youtube_add_channel_cta">Add channel</string>
+    <string name="focused_youtube_channel_input_label">Channel URL, @handle, or UC ID</string>
+    <string name="focused_youtube_channel_input_hint">e.g. @veritasium or youtube.com/@veritasium</string>
+    <string name="focused_youtube_channel_name_label">Display name (optional)</string>
+    <string name="focused_youtube_channel_name_hint">Exact channel title shown in YouTube</string>
+    <string name="focused_youtube_channels_empty">No approved channels added yet. Add channel handles, URLs, or UC IDs to build your list.</string>
+    <string name="focused_youtube_empty_approved_warning">No approved channels are saved yet. Add at least one channel, otherwise unapproved-channel blocking cannot recognize any allowed creator.</string>
+    <string name="focused_youtube_remove_channel_cd">Remove channel %1$s</string>
+    <string name="focused_youtube_error_empty">Enter a YouTube channel URL, @handle, or channel ID.</string>
+    <string name="focused_youtube_error_not_youtube">Enter a valid youtube.com channel link, @handle, or UC channel ID.</string>
+    <string name="focused_youtube_error_video_url">Video, Shorts, and playlist links aren\'t channels. Enter the channel URL or @handle instead.</string>
+    <string name="focused_youtube_error_invalid">Unrecognized channel format. Use @handle, UC… ID, or youtube.com/@handle.</string>
+    <string name="focused_youtube_error_duplicate">This YouTube channel is already in your approved list.</string>
+    <string name="focused_youtube_summary_rules">%1$s · %2$d approved</string>
+    <string name="focused_youtube_summary_shorts_only">Shorts blocked</string>
+    <string name="focused_youtube_summary_channels_only">Approved channels only</string>
+    <string name="focused_youtube_summary_both">Shorts &amp; unapproved blocked</string>
+    <string name="focused_youtube_summary_none">No rules selected</string>
+    <string name="focused_content_beta_badge">Beta</string>
+    <string name="focused_youtube_toast_unapproved">Video restricted by YouTube Focus. YouTube remains open for browsing.</string>
+    <string name="focused_youtube_toast_unverified">Video restricted because its channel could not be verified.</string>
+    <string name="focused_youtube_toast_shorts">YouTube Shorts is restricted by Focused Content.</string>
+    <string name="focused_youtube_toast_pip">YouTube Picture-in-Picture restricted. For full PiP blocking, turn off PiP in Android Settings → Apps → YouTube.</string>
+    <string name="focused_youtube_limitation_title">YouTube detection &amp; PiP notes</string>
+    <string name="focused_youtube_limitation_body">YouTube Focus restricts only violating playback (Shorts and unapproved or unverified videos) while keeping YouTube open for browsing. Standard YouTube layouts do not expose internal UC channel IDs to Android Accessibility, so Build matches exact channel handles or exact full display names and fails closed when a playing video\'s channel cannot be verified. For Picture-in-Picture (PiP), Android does not allow third-party apps to revoke YouTube\'s PiP permission and YouTube hides channel identity inside PiP windows; Build attempts Accessibility-based PiP dismissal for unapproved or unverified videos, and for guaranteed PiP blocking you can turn off PiP in Android Settings → Apps → YouTube → Picture-in-picture.</string>
+    <string name="focused_app_installed_version">Installed · v%1$s</string>
+    <string name="focused_app_installed_plain">Installed</string>
+    <string name="focused_app_not_installed">Not installed on this device</string>
+
+    <!-- Category: Social Media Focus -->
+    <string name="focused_social_title">Social Media Focus</string>
+    <string name="focused_social_subtitle">Block Instagram Reels, Facebook Reels, and Snapchat Spotlight.</string>
+    <string name="focused_social_enable_title">Enable Social Media Focus</string>
+    <string name="focused_social_enable_desc">Restrict short-form distraction feeds while keeping messaging, profiles, and normal features working.</string>
+    <string name="focused_social_platforms_section">Supported Apps</string>
+    <string name="focused_social_instagram_title">Instagram — Restrict Reels</string>
+    <string name="focused_social_instagram_desc">Exits the Reels tab and Reels viewer without blocking DMs, camera, or profiles.</string>
+    <string name="focused_social_facebook_title">Facebook — Restrict Reels</string>
+    <string name="focused_social_facebook_desc">Exits Facebook Reels viewers while keeping Groups, Events, and Marketplace accessible.</string>
+    <string name="focused_social_snapchat_title">Snapchat — Restrict Spotlight</string>
+    <string name="focused_social_snapchat_desc">Exits the Spotlight feed while keeping Snaps and Chats usable.</string>
+    <string name="focused_social_summary_count">%1$d of 3 apps enabled</string>
+    <string name="focused_social_limitation_title">Platform limitations</string>
+    <string name="focused_social_limitation_body">Build detects Reels and Spotlight locally using Android Accessibility view identifiers and tab state. If Instagram, Facebook, or Snapchat redesigns its interface in a future update, detection may require a Build update. Uninstalled apps are shown as Unsupported.</string>
+
+    <!-- Category: Browser Focus -->
+    <string name="focused_browser_title">Browser Focus</string>
+    <string name="focused_browser_subtitle">Filter websites by Blocklist or Allowlist in supported browsers.</string>
+    <string name="focused_browser_enable_title">Enable Browser Focus</string>
+    <string name="focused_browser_enable_desc">Inspect the address bar of supported browsers locally and block restricted domains.</string>
+    <string name="focused_browser_mode_section">Filtering Mode</string>
+    <string name="focused_browser_mode_blocklist">Blocklist</string>
+    <string name="focused_browser_mode_allowlist">Allowlist</string>
+    <string name="focused_browser_mode_blocklist_desc">All websites are allowed except domains in your Blocklist. Domains in your Allowlist act as exceptions (e.g. allow docs.google.com while blocking google.com).</string>
+    <string name="focused_browser_mode_allowlist_desc">Only domains in your Allowlist can be visited in supported browsers. Every other website is blocked.</string>
+    <string name="focused_browser_lists_section">Managed Websites</string>
+    <string name="focused_browser_tab_blocklist">Blocklist (%1$d)</string>
+    <string name="focused_browser_tab_allowlist">Allowlist (%1$d)</string>
+    <string name="focused_browser_add_site_cta">Add website</string>
+    <string name="focused_browser_edit_site_title">Edit website</string>
+    <string name="focused_browser_add_site_title">Add website</string>
+    <string name="focused_browser_site_input_label">Domain or website URL</string>
+    <string name="focused_browser_site_input_hint">e.g. reddit.com or x.com</string>
+    <string name="focused_browser_save_cta">Save</string>
+    <string name="focused_browser_cancel_cta">Cancel</string>
+    <string name="focused_browser_edit_site_cd">Edit %1$s</string>
+    <string name="focused_browser_remove_site_cd">Remove %1$s</string>
+    <string name="focused_browser_blocklist_empty">No blocked websites yet. Add domains like reddit.com or tiktok.com.</string>
+    <string name="focused_browser_allowlist_empty">No allowed websites yet. Add productive domains like wikipedia.org or docs.google.com.</string>
+    <string name="focused_browser_error_empty">Enter a website domain or URL.</string>
+    <string name="focused_browser_error_invalid">Enter a valid domain such as example.com (without spaces).</string>
+    <string name="focused_browser_error_duplicate">This domain is already in this list.</string>
+    <string name="focused_browser_supported_section">Detected Supported Browsers</string>
+    <string name="focused_browser_none_installed">No supported browser was detected on this device. Install Chrome, Firefox, Brave, Edge, Opera, Vivaldi, Samsung Internet, or DuckDuckGo.</string>
+    <string name="focused_browser_summary_blocklist">Blocklist · %1$d blocked</string>
+    <string name="focused_browser_summary_allowlist">Allowlist · %1$d allowed</string>
+    <string name="focused_browser_limitation_title">Offline browser filtering notes</string>
+    <string name="focused_browser_limitation_body">To stay 100% offline with zero internet or VPN permissions, Browser Focus reads only the address bar of supported Android browsers via Accessibility. It cannot filter embedded in-app WebViews, Chrome Custom Tabs without a visible URL bar, or unsupported browsers.</string>
 </resources>

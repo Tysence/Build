@@ -207,6 +207,43 @@ data class CustomNotificationEntity(
     val updatedAtMs: Long = System.currentTimeMillis()
 )
 
+/**
+ * Stores user-approved educational/productive YouTube channels for Focused Content (added in Room DB v10).
+ */
+@Entity(
+    tableName = "focused_youtube_channels",
+    indices = [Index(value = ["channelIdentifier"], unique = true)]
+)
+data class FocusedYouTubeChannelEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val channelIdentifier: String,
+    val identifierType: String,
+    val displayName: String,
+    val channelUrl: String,
+    val createdAtMs: Long = System.currentTimeMillis()
+) {
+    val identifierTypeEnum: com.example.domain.focused.YouTubeIdentifierType
+        get() = com.example.domain.focused.YouTubeIdentifierType.fromStored(identifierType)
+}
+
+/**
+ * Stores Browser Focus allowlist and blocklist website domains in Room (added in Room DB v10).
+ */
+@Entity(
+    tableName = "focused_websites",
+    indices = [Index(value = ["domain", "listType"], unique = true), Index(value = ["listType"])]
+)
+data class FocusedWebsiteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val domain: String,
+    val listType: String, // "ALLOWLIST" or "BLOCKLIST"
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val updatedAtMs: Long = System.currentTimeMillis()
+) {
+    val listTypeEnum: com.example.domain.focused.WebsiteListType
+        get() = com.example.domain.focused.WebsiteListType.fromStored(listType)
+}
+
 
 data class AppUsageSlice(
     val packageName: String,
