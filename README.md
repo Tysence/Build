@@ -156,7 +156,7 @@ Since Build is distributed outside the Google Play Store, Android may display ad
 
 1. Download the APK
 
-- Open the "Build Releases" (https://github.com/Tysence/Build/releases/tag/v15.3.0) page.
+- Open the "Build Releases" (https://github.com/Tysence/Build/releases/tag/v15.6.3) page.
 - Download the latest APK.
 - Open the downloaded file.
 
