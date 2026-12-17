@@ -141,7 +141,8 @@ class ScreenTimeMeasurementTest {
             windowEndMs = dayEnd,
             alwaysExcludedPackages = setOf(systemUi, launcher),
             userExcludedPackages = emptySet(),
-            closeOpenSessionsAtWindowEnd = true
+            closeOpenSessionsAtWindowEnd = true,
+            apiLevel = 28
         )
 
         assertEquals(10L * 60_000L, result.durationMillisByPackage["com.app.a"])
@@ -197,7 +198,7 @@ class ScreenTimeMeasurementTest {
         val dayStart = utcMillis(2026, 12, 1, 0, 0)
         val dayEnd = utcMillis(2026, 12, 2, 0, 0)
 
-        // Short leading orphan PAUSED at 00:12 (app opened before lookback) -> recovers 12 minutes
+        // Orphan PAUSED at 00:12 with no matching RESUMED in lookback -> MUST NOT fabricate usage!
         val leadingOrphan = ScreenTimeCalculator.calculate(
             events = listOf(
                 RawUsageEvent("com.night.reader", "Read", UsageEventKind.ACTIVITY_PAUSED, dayStart + 12L * 60_000L)
@@ -208,7 +209,7 @@ class ScreenTimeMeasurementTest {
             userExcludedPackages = emptySet(),
             closeOpenSessionsAtWindowEnd = true
         )
-        assertEquals(12L * 60_000L, leadingOrphan.countedTotalMillis)
+        assertEquals(0L, leadingOrphan.countedTotalMillis)
 
         // Late spurious PAUSED at 09:00 with no RESUMED -> must NOT fabricate 9 hours!
         val lateOrphan = ScreenTimeCalculator.calculate(

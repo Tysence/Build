@@ -154,6 +154,7 @@ fun IsleApp(
     viewModel: IsleViewModel,
     onOpenUsageSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit = {},
+    onOpenColorCorrectionSettings: () -> Unit = {},
     onRequestUnlock: () -> Unit = {},
     onRequestToggleAppLock: (Boolean) -> Unit = {},
     onRequestStopFocusSession: () -> Unit = {},
@@ -246,6 +247,7 @@ fun IsleApp(
                             viewModel = viewModel,
                             onOpenUsageSettings = onOpenUsageSettings,
                             onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                            onOpenColorCorrectionSettings = onOpenColorCorrectionSettings,
                             onRequestToggleAppLock = onRequestToggleAppLock
                         )
                     }
@@ -348,9 +350,12 @@ fun IsleApp(
                             onSelectBackgroundPreset = { preset -> viewModel.setFocusBackgroundPreset(preset) },
                             onPickCustomBackground = { viewModel.requestPickFocusBackground() },
                             onRequestRiskStop = onRequestStopFocusSession,
+                            disciplineModeEnabled = state.prefs.disciplineModeEnabled,
+                            onEmergencyStopFocus = { viewModel.emergencyStopFocusSession() },
                             onDeleteFocusSession = { id -> viewModel.deleteFocusSession(id) },
                             confettiBurstCounter = state.confettiBurstCounter,
                             completionEffect = state.prefs.completionEffect,
+                            onCheckFocusCompletion = { viewModel.checkFocusCompletionIfDue() },
                             onDismiss = { viewModel.closeFocusSheet() }
                         )
                     }
@@ -450,6 +455,7 @@ private fun MainIsleShell(
     viewModel: IsleViewModel,
     onOpenUsageSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenColorCorrectionSettings: () -> Unit,
     onRequestToggleAppLock: (Boolean) -> Unit
 ) {
     val navController = rememberNavController()
@@ -553,6 +559,7 @@ private fun MainIsleShell(
                         viewModel = viewModel,
                         onOpenUsageSettings = onOpenUsageSettings,
                         onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                        onOpenColorCorrectionSettings = onOpenColorCorrectionSettings,
                         onRequestToggleAppLock = onRequestToggleAppLock,
                         onNavigateToTab = ::navigateToTab,
                         minimalBackToToday = null,
@@ -619,6 +626,7 @@ private fun MainIsleShell(
                     viewModel = viewModel,
                     onOpenUsageSettings = onOpenUsageSettings,
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenColorCorrectionSettings = onOpenColorCorrectionSettings,
                     onRequestToggleAppLock = onRequestToggleAppLock,
                     onNavigateToTab = ::navigateToTab,
                     minimalBackToToday = null,
@@ -680,6 +688,7 @@ private fun MainIsleShell(
                     viewModel = viewModel,
                     onOpenUsageSettings = onOpenUsageSettings,
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenColorCorrectionSettings = onOpenColorCorrectionSettings,
                     onRequestToggleAppLock = onRequestToggleAppLock,
                     onNavigateToTab = ::navigateToTab,
                     minimalBackToToday = { navigateToTab(IsleTab.TREND) },
@@ -734,6 +743,7 @@ private fun MainIsleShell(
                     viewModel = viewModel,
                     onOpenUsageSettings = onOpenUsageSettings,
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenColorCorrectionSettings = onOpenColorCorrectionSettings,
                     onRequestToggleAppLock = onRequestToggleAppLock,
                     onNavigateToTab = ::navigateToTab,
                     minimalBackToToday = null,
@@ -1010,6 +1020,7 @@ private fun IsleNavHost(
     viewModel: IsleViewModel,
     onOpenUsageSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenColorCorrectionSettings: () -> Unit,
     onRequestToggleAppLock: (Boolean) -> Unit,
     onNavigateToTab: (IsleTab) -> Unit,
     minimalBackToToday: (() -> Unit)?,
@@ -1154,6 +1165,7 @@ private fun IsleNavHost(
                     onRefreshEnvironment = { viewModel.refreshFocusedContentEnvironment() },
                     onMarkAccessibilityExplained = { viewModel.markFocusedAccessibilityExplained() },
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onSetCategoryTimer = { category, mins -> viewModel.setFocusedCategoryTimerMinutes(category, mins) },
                     onToggleYoutubeEnabled = { viewModel.setFocusedYoutubeEnabled(it) },
                     onToggleYoutubeBlockShorts = { viewModel.setFocusedYoutubeBlockShorts(it) },
                     onToggleYoutubeApprovedOnly = { viewModel.setFocusedYoutubeApprovedChannelsOnly(it) },
@@ -1205,8 +1217,10 @@ private fun IsleNavHost(
                 )
             }
         composable(IsleTab.STATS.route) {
+            val disciplineState by viewModel.disciplineState.collectAsStateWithLifecycle()
             StatsScreen(
                 state = state,
+                disciplineState = disciplineState,
                 onOpenIslandTab = { onNavigateToTab(IsleTab.ISLAND) },
                 onOpenFocusTimer = { viewModel.openFocusSheet() },
                 onDeleteFocusSession = { id -> viewModel.deleteFocusSession(id) },
@@ -1220,6 +1234,8 @@ private fun IsleNavHost(
                 appLockState = appLockState,
                 viewModel = viewModel,
                 onOpenUsageSettings = onOpenUsageSettings,
+                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                onOpenColorCorrectionSettings = onOpenColorCorrectionSettings,
                 onRequestToggleAppLock = onRequestToggleAppLock,
                 onSubpageActiveChange = onSettingsSubpageActiveChange,
                 onBackToToday = minimalBackToToday

@@ -3,6 +3,7 @@ package com.example.data.usage
 import android.app.AppOpsManager
 import android.app.KeyguardManager
 import android.app.usage.UsageEvents
+import android.app.usage.UsageEventsQuery
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
+import android.os.UserManager
 import android.provider.Settings
 import com.example.data.local.AppCategory
 import com.example.data.local.AppUsageSlice
@@ -50,7 +52,7 @@ data class DayUsageSnapshot(
     val lastTimeUsedWallByPackage: Map<String, Long> = emptyMap()
 )
 
-class UsageTracker(private val context: Context) {
+class UsageTracker(private val context: Context) : UsageEventSource {
 
     private data class UsageCacheKey(
         val date: IsleDate,
@@ -74,7 +76,7 @@ class UsageTracker(private val context: Context) {
         snapshotCache.clear()
     }
 
-    fun hasUsageAccessPermission(): Boolean {
+    override fun hasUsageAccessPermission(): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
             ?: return false
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -234,130 +236,51 @@ class UsageTracker(private val context: Context) {
             )
         }
 
+        if (!isUserUnlocked()) {
+            return DayUsageSnapshot(
+                totalCountedMinutes = 0,
+                appSlices = emptyList(),
+                totalCountedMillis = 0L,
+                durationMillisByPackage = emptyMap(),
+                activeForegroundPackages = emptySet(),
+                capturedAtElapsedMs = captureNowElapsed,
+                dayStartWallMs = dayStartMs,
+                dayEndWallMs = dayEndMs,
+                hasOsSignal = false,
+                measurementSource = MeasurementSource.NONE,
+                collectedAtWallMs = captureNowMs
+            )
+        }
+
         val alwaysExcluded = resolveAlwaysExcludedPackages()
-        var hasOsSignal = false
-        var actualSource = MeasurementSource.NONE
         val isPastDay = captureNowMs >= dayEndMs
-        val result = when (effectiveSource) {
-            ScreenTimeSource.SYSTEM_DAILY -> {
-                val buckets = querySystemDailyBuckets(usageStatsManager, dayStartMs, dayEndMs)
-                val detailed = ScreenTimeCalculator.calculateFromSystemDailyDetailed(
-                    buckets = buckets,
-                    dayStartMs = dayStartMs,
-                    alwaysExcludedPackages = alwaysExcluded,
-                    userExcludedPackages = excludedPackages,
-                    dayEndMs = dayEndMs,
-                    windowEndMs = windowEndMs
-                )
-                val dailySuitable = detailed.acceptedBucketCount > 0 &&
-                    !detailed.timezoneSkewDetected &&
-                    (detailed.result.allAppsTotalMillis > 0L || isPastDay)
-                if (dailySuitable) {
-                    hasOsSignal = true
-                    actualSource = MeasurementSource.SYSTEM_DAILY
-                    detailed.result
-                } else {
-                    // Explicit single-source fallback to UsageEvents when INTERVAL_DAILY has not
-                    // flushed yet (e.g. just after midnight), is empty, or is timezone-skewed.
-                    // Never mixes totals across sources.
-                    val closeOpenAtEnd = if (isPastDay) true else isScreenInteractiveAndUnlocked()
-                    val queryStartMs = (dayStartMs - ScreenTimeCalculator.LOOKBACK_MILLIS).coerceAtLeast(0L)
-                    val queryEndMs = if (isPastDay) {
-                        minOf(captureNowMs, dayEndMs + ScreenTimeCalculator.POST_WINDOW_PEEK_MILLIS)
-                    } else {
-                        windowEndMs
-                    }
-                    val rawEvents = queryRawEvents(usageStatsManager, queryStartMs, queryEndMs)
-                    val eventsResult = ScreenTimeCalculator.calculate(
-                        events = rawEvents,
-                        dayStartMs = dayStartMs,
-                        windowEndMs = windowEndMs,
-                        alwaysExcludedPackages = alwaysExcluded,
-                        userExcludedPackages = excludedPackages,
-                        closeOpenSessionsAtWindowEnd = closeOpenAtEnd
-                    )
-                    val hasInWindowEvents = rawEvents.any { ev ->
-                        if (isPastDay) {
-                            ev.timestampMs >= dayStartMs && ev.timestampMs < dayEndMs
-                        } else {
-                            ev.timestampMs in dayStartMs..windowEndMs
-                        }
-                    }
-                    if (eventsResult.allAppsTotalMillis > 0L || hasInWindowEvents) {
-                        hasOsSignal = true
-                        actualSource = MeasurementSource.EVENTS_FALLBACK
-                        eventsResult
-                    } else if (detailed.acceptedBucketCount > 0) {
-                        hasOsSignal = true
-                        actualSource = MeasurementSource.SYSTEM_DAILY
-                        detailed.result
-                    } else {
-                        hasOsSignal = false
-                        actualSource = MeasurementSource.NONE
-                        detailed.result
-                    }
-                }
-            }
-            ScreenTimeSource.EVENTS -> {
-                val closeOpenAtEnd = if (isPastDay) true else isScreenInteractiveAndUnlocked()
-                val queryStartMs = (dayStartMs - ScreenTimeCalculator.LOOKBACK_MILLIS).coerceAtLeast(0L)
-                val queryEndMs = if (isPastDay) {
-                    minOf(captureNowMs, dayEndMs + ScreenTimeCalculator.POST_WINDOW_PEEK_MILLIS)
-                } else {
-                    windowEndMs
-                }
-                val rawEvents = queryRawEvents(usageStatsManager, queryStartMs, queryEndMs)
-                val eventsResult = ScreenTimeCalculator.calculate(
-                    events = rawEvents,
-                    dayStartMs = dayStartMs,
-                    windowEndMs = windowEndMs,
-                    alwaysExcludedPackages = alwaysExcluded,
-                    userExcludedPackages = excludedPackages,
-                    closeOpenSessionsAtWindowEnd = closeOpenAtEnd
-                )
-                val hasInWindowEvents = rawEvents.any { ev ->
-                    if (isPastDay) {
-                        ev.timestampMs >= dayStartMs && ev.timestampMs < dayEndMs
-                    } else {
-                        ev.timestampMs in dayStartMs..windowEndMs
-                    }
-                }
-                if (eventsResult.allAppsTotalMillis == 0L && !hasInWindowEvents && safeDayStartHour == 0) {
-                    // Explicit fallback when Android evicted old UsageEvents or OEM delayed flushing:
-                    // recover from verified INTERVAL_DAILY buckets instead of falsely reporting zero,
-                    // recording MeasurementSource.SYSTEM_DAILY_FALLBACK (never mixing EVENTS + DAILY).
-                    val fallbackBuckets = querySystemDailyBuckets(usageStatsManager, dayStartMs, dayEndMs)
-                    val fallbackResult = ScreenTimeCalculator.calculateFromSystemDaily(
-                        buckets = fallbackBuckets,
-                        dayStartMs = dayStartMs,
-                        alwaysExcludedPackages = alwaysExcluded,
-                        userExcludedPackages = excludedPackages,
-                        dayEndMs = dayEndMs,
-                        windowEndMs = windowEndMs
-                    )
-                    if (fallbackResult.allAppsTotalMillis > 0L) {
-                        hasOsSignal = true
-                        actualSource = MeasurementSource.SYSTEM_DAILY_FALLBACK
-                        fallbackResult
-                    } else {
-                        val hasDailyBucketForDay = fallbackBuckets.any {
-                            ScreenTimeCalculator.bucketBelongsToDay(it, dayStartMs, dayEndMs)
-                        }
-                        hasOsSignal = rawEvents.isNotEmpty() || hasDailyBucketForDay
-                        actualSource = when {
-                            rawEvents.isNotEmpty() -> MeasurementSource.EVENTS
-                            hasDailyBucketForDay -> MeasurementSource.SYSTEM_DAILY_FALLBACK
-                            else -> MeasurementSource.NONE
-                        }
-                        eventsResult
-                    }
-                } else {
-                    hasOsSignal = hasInWindowEvents || eventsResult.allAppsTotalMillis > 0L
-                    actualSource = if (hasOsSignal) MeasurementSource.EVENTS else MeasurementSource.NONE
-                    eventsResult
-                }
+        val closeOpenAtEnd = if (isPastDay) true else isScreenInteractiveAndUnlocked()
+        val queryStartMs = (dayStartMs - ScreenTimeCalculator.LOOKBACK_MILLIS).coerceAtLeast(0L)
+        val queryEndMs = if (isPastDay) {
+            minOf(captureNowMs, dayEndMs + ScreenTimeCalculator.POST_WINDOW_PEEK_MILLIS)
+        } else {
+            windowEndMs
+        }
+        val rawEvents = queryRawEvents(usageStatsManager, queryStartMs, queryEndMs)
+        val result = ScreenTimeCalculator.calculate(
+            events = rawEvents,
+            dayStartMs = dayStartMs,
+            windowEndMs = windowEndMs,
+            alwaysExcludedPackages = alwaysExcluded,
+            userExcludedPackages = excludedPackages,
+            closeOpenSessionsAtWindowEnd = closeOpenAtEnd,
+            apiLevel = Build.VERSION.SDK_INT,
+            timeZone = timeZone
+        )
+        val hasInWindowEvents = rawEvents.any { ev ->
+            if (isPastDay) {
+                ev.timestampMs >= dayStartMs && ev.timestampMs < dayEndMs
+            } else {
+                ev.timestampMs in dayStartMs..windowEndMs
             }
         }
+        val hasOsSignal = hasInWindowEvents || result.allAppsTotalMillis > 0L
+        val actualSource = if (hasOsSignal) MeasurementSource.EVENTS else MeasurementSource.NONE
 
         val slices = buildAppSlices(
             durationMillisByPackage = result.durationMillisByPackage,
@@ -899,22 +822,44 @@ class UsageTracker(private val context: Context) {
         return (baseMs + runningDeltaMs).coerceAtMost(maxInDay)
     }
 
-    fun isScreenInteractive(): Boolean {
+    override fun isUserUnlocked(): Boolean {
+        val um = context.getSystemService(Context.USER_SERVICE) as? UserManager
+        return runCatching { um?.isUserUnlocked ?: true }.getOrDefault(true)
+    }
+
+    override fun isScreenInteractive(): Boolean {
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         return power?.isInteractive ?: true
     }
 
-    fun isScreenInteractiveAndUnlocked(): Boolean {
-        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    override fun isKeyguardLocked(): Boolean {
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val interactive = power?.isInteractive ?: true
-        val locked = keyguard?.isKeyguardLocked ?: false
-        return interactive && !locked
+        return keyguard?.isKeyguardLocked ?: false
     }
 
-    private fun resolveAlwaysExcludedPackages(): Set<String> = buildSet {
-        add(SYSTEM_UI_PACKAGE)
+    override fun apiLevel(): Int = Build.VERSION.SDK_INT
+
+    fun isScreenInteractiveAndUnlocked(): Boolean {
+        return isScreenInteractive() && !isKeyguardLocked()
+    }
+
+    override fun resolveLauncherPackages(): Set<String> = buildSet {
         resolveDefaultHomePackage()?.let { add(it) }
+    }
+
+    override fun resolveAlwaysExcludedPackages(): Set<String> = buildSet {
+        add(SYSTEM_UI_PACKAGE)
+        add(ANDROID_SYSTEM_PACKAGE)
+        resolveDefaultHomePackage()?.let { add(it) }
+    }
+
+    override fun queryEvents(beginTimeUtcMs: Long, endTimeUtcMs: Long): List<RawUsageEvent> {
+        if (!hasUsageAccessPermission() || !isUserUnlocked() || endTimeUtcMs <= beginTimeUtcMs) {
+            return emptyList()
+        }
+        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return emptyList()
+        return queryRawEvents(usageStatsManager, beginTimeUtcMs, endTimeUtcMs)
     }
 
     private fun querySystemDailyBuckets(
@@ -950,7 +895,8 @@ class UsageTracker(private val context: Context) {
     )
 
     /**
-     * Thin adapter from Android [UsageStatsManager.queryEvents] to pure Kotlin [RawUsageEvent]s.
+     * Thin adapter from Android [UsageStatsManager.queryEvents] (using server-side filtered
+     * [UsageEventsQuery] on Android 15 / API 35+) to pure Kotlin [RawUsageEvent]s.
      */
     private fun queryRawEvents(
         usageStatsManager: UsageStatsManager,
@@ -958,20 +904,46 @@ class UsageTracker(private val context: Context) {
         endMs: Long
     ): List<RawUsageEvent> = queryRawEventsWithStats(usageStatsManager, startMs, endMs).events
 
+    private fun queryUsageEventsPlatform(
+        usageStatsManager: UsageStatsManager,
+        startMs: Long,
+        endMs: Long
+    ): UsageEvents? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            val filtered = runCatching {
+                val query = UsageEventsQuery.Builder(startMs, endMs)
+                    .setEventTypes(
+                        UsageEvents.Event.ACTIVITY_RESUMED,
+                        UsageEvents.Event.ACTIVITY_PAUSED,
+                        UsageEvents.Event.ACTIVITY_STOPPED,
+                        UsageEvents.Event.SCREEN_INTERACTIVE,
+                        UsageEvents.Event.SCREEN_NON_INTERACTIVE,
+                        UsageEvents.Event.KEYGUARD_SHOWN,
+                        UsageEvents.Event.KEYGUARD_HIDDEN,
+                        UsageEvents.Event.DEVICE_SHUTDOWN,
+                        UsageEvents.Event.DEVICE_STARTUP
+                    )
+                    .build()
+                usageStatsManager.queryEvents(query)
+            }.getOrNull()
+            if (filtered != null) return filtered
+        }
+        return runCatching { usageStatsManager.queryEvents(startMs, endMs) }.getOrNull()
+    }
+
     private fun queryRawEventsWithStats(
         usageStatsManager: UsageStatsManager,
         startMs: Long,
         endMs: Long
     ): EventScanResult {
-        val events = runCatching { usageStatsManager.queryEvents(startMs, endMs) }.getOrNull()
+        val events = queryUsageEventsPlatform(usageStatsManager, startMs, endMs)
             ?: return EventScanResult(emptyList(), emptyMap(), null, null)
         val result = ArrayList<RawUsageEvent>(256)
         val counts = HashMap<String, Int>()
         var firstTs: Long? = null
         var lastTs: Long? = null
         val event = UsageEvents.Event()
-        val isApi28Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-        val isApi29Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val sdkInt = Build.VERSION.SDK_INT
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
@@ -979,10 +951,10 @@ class UsageTracker(private val context: Context) {
             if (firstTs == null || ts < firstTs) firstTs = ts
             if (lastTs == null || ts > lastTs) lastTs = ts
 
-            val typeName = eventTypeName(event.eventType)
+            val typeName = eventTypeName(event.eventType, sdkInt)
             counts[typeName] = (counts[typeName] ?: 0) + 1
 
-            val kind = mapEventKind(event.eventType, isApi28Plus, isApi29Plus) ?: continue
+            val kind = mapEventKind(event.eventType, sdkInt) ?: continue
             result.add(
                 RawUsageEvent(
                     packageName = event.packageName.orEmpty(),
@@ -1000,39 +972,51 @@ class UsageTracker(private val context: Context) {
         )
     }
 
-    private fun eventTypeName(eventType: Int): String = when (eventType) {
-        UsageEvents.Event.NONE -> "NONE"
-        UsageEvents.Event.ACTIVITY_RESUMED -> "ACTIVITY_RESUMED"
-        UsageEvents.Event.ACTIVITY_PAUSED -> "ACTIVITY_PAUSED"
-        UsageEvents.Event.CONFIGURATION_CHANGE -> "CONFIGURATION_CHANGE"
-        UsageEvents.Event.USER_INTERACTION -> "USER_INTERACTION"
-        UsageEvents.Event.SHORTCUT_INVOCATION -> "SHORTCUT_INVOCATION"
-        UsageEvents.Event.STANDBY_BUCKET_CHANGED -> "STANDBY_BUCKET_CHANGED"
-        UsageEvents.Event.SCREEN_INTERACTIVE -> "SCREEN_INTERACTIVE"
-        UsageEvents.Event.SCREEN_NON_INTERACTIVE -> "SCREEN_NON_INTERACTIVE"
-        UsageEvents.Event.KEYGUARD_SHOWN -> "KEYGUARD_SHOWN"
-        UsageEvents.Event.KEYGUARD_HIDDEN -> "KEYGUARD_HIDDEN"
-        UsageEvents.Event.FOREGROUND_SERVICE_START -> "FOREGROUND_SERVICE_START"
-        UsageEvents.Event.FOREGROUND_SERVICE_STOP -> "FOREGROUND_SERVICE_STOP"
-        UsageEvents.Event.ACTIVITY_STOPPED -> "ACTIVITY_STOPPED"
-        EVENT_ACTIVITY_DESTROYED -> "ACTIVITY_DESTROYED"
-        UsageEvents.Event.DEVICE_SHUTDOWN -> "DEVICE_SHUTDOWN"
-        UsageEvents.Event.DEVICE_STARTUP -> "DEVICE_STARTUP"
+    private fun eventTypeName(eventType: Int, sdkInt: Int): String = when {
+        eventType == UsageEvents.Event.NONE -> "NONE"
+        sdkInt >= Build.VERSION_CODES.Q && eventType == UsageEvents.Event.ACTIVITY_RESUMED -> "ACTIVITY_RESUMED"
+        sdkInt >= Build.VERSION_CODES.Q && eventType == UsageEvents.Event.ACTIVITY_PAUSED -> "ACTIVITY_PAUSED"
+        @Suppress("DEPRECATION")
+        eventType == UsageEvents.Event.MOVE_TO_FOREGROUND -> "MOVE_TO_FOREGROUND"
+        @Suppress("DEPRECATION")
+        eventType == UsageEvents.Event.MOVE_TO_BACKGROUND -> "MOVE_TO_BACKGROUND"
+        eventType == UsageEvents.Event.CONFIGURATION_CHANGE -> "CONFIGURATION_CHANGE"
+        eventType == UsageEvents.Event.USER_INTERACTION -> "USER_INTERACTION"
+        sdkInt >= Build.VERSION_CODES.N_MR1 && eventType == UsageEvents.Event.SHORTCUT_INVOCATION -> "SHORTCUT_INVOCATION"
+        sdkInt >= Build.VERSION_CODES.P && eventType == UsageEvents.Event.STANDBY_BUCKET_CHANGED -> "STANDBY_BUCKET_CHANGED"
+        sdkInt >= Build.VERSION_CODES.P && eventType == UsageEvents.Event.SCREEN_INTERACTIVE -> "SCREEN_INTERACTIVE"
+        sdkInt >= Build.VERSION_CODES.P && eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE -> "SCREEN_NON_INTERACTIVE"
+        sdkInt >= Build.VERSION_CODES.P && eventType == UsageEvents.Event.KEYGUARD_SHOWN -> "KEYGUARD_SHOWN"
+        sdkInt >= Build.VERSION_CODES.P && eventType == UsageEvents.Event.KEYGUARD_HIDDEN -> "KEYGUARD_HIDDEN"
+        sdkInt >= Build.VERSION_CODES.Q && eventType == UsageEvents.Event.FOREGROUND_SERVICE_START -> "FOREGROUND_SERVICE_START"
+        sdkInt >= Build.VERSION_CODES.Q && eventType == UsageEvents.Event.FOREGROUND_SERVICE_STOP -> "FOREGROUND_SERVICE_STOP"
+        sdkInt >= Build.VERSION_CODES.Q && eventType == UsageEvents.Event.ACTIVITY_STOPPED -> "ACTIVITY_STOPPED"
+        sdkInt >= Build.VERSION_CODES.Q && eventType == UsageEvents.Event.DEVICE_SHUTDOWN -> "DEVICE_SHUTDOWN"
+        sdkInt >= Build.VERSION_CODES.Q && eventType == UsageEvents.Event.DEVICE_STARTUP -> "DEVICE_STARTUP"
         else -> "TYPE_$eventType"
     }
 
     private fun mapEventKind(
         eventType: Int,
-        isApi28Plus: Boolean,
-        isApi29Plus: Boolean
+        sdkInt: Int
     ): UsageEventKind? {
+        val isApi28Plus = sdkInt >= Build.VERSION_CODES.P
+        val isApi29Plus = sdkInt >= Build.VERSION_CODES.Q
         return when {
-            eventType == UsageEvents.Event.ACTIVITY_RESUMED -> UsageEventKind.ACTIVITY_RESUMED
-            eventType == UsageEvents.Event.ACTIVITY_PAUSED -> UsageEventKind.ACTIVITY_PAUSED
+            isApi29Plus && eventType == UsageEvents.Event.ACTIVITY_RESUMED ->
+                UsageEventKind.ACTIVITY_RESUMED
+            isApi29Plus && eventType == UsageEvents.Event.ACTIVITY_PAUSED ->
+                UsageEventKind.ACTIVITY_PAUSED
             isApi29Plus && eventType == UsageEvents.Event.ACTIVITY_STOPPED ->
                 UsageEventKind.ACTIVITY_STOPPED
-            isApi29Plus && eventType == EVENT_ACTIVITY_DESTROYED ->
-                UsageEventKind.ACTIVITY_DESTROYED
+            isApi29Plus && eventType == UsageEvents.Event.DEVICE_SHUTDOWN ->
+                UsageEventKind.DEVICE_SHUTDOWN
+            isApi29Plus && eventType == UsageEvents.Event.DEVICE_STARTUP ->
+                UsageEventKind.DEVICE_STARTUP
+            !isApi29Plus && @Suppress("DEPRECATION") (eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) ->
+                UsageEventKind.ACTIVITY_RESUMED
+            !isApi29Plus && @Suppress("DEPRECATION") (eventType == UsageEvents.Event.MOVE_TO_BACKGROUND) ->
+                UsageEventKind.ACTIVITY_PAUSED
             isApi28Plus && eventType == UsageEvents.Event.SCREEN_INTERACTIVE ->
                 UsageEventKind.SCREEN_INTERACTIVE
             isApi28Plus && eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE ->
@@ -1041,10 +1025,6 @@ class UsageTracker(private val context: Context) {
                 UsageEventKind.KEYGUARD_SHOWN
             isApi28Plus && eventType == UsageEvents.Event.KEYGUARD_HIDDEN ->
                 UsageEventKind.KEYGUARD_HIDDEN
-            isApi28Plus && eventType == UsageEvents.Event.DEVICE_SHUTDOWN ->
-                UsageEventKind.DEVICE_SHUTDOWN
-            isApi28Plus && eventType == UsageEvents.Event.DEVICE_STARTUP ->
-                UsageEventKind.DEVICE_STARTUP
             else -> null
         }
     }
@@ -1174,8 +1154,8 @@ class UsageTracker(private val context: Context) {
     companion object {
         private const val CACHE_TTL_MS = 15_000L
         private const val DAILY_QUERY_PAD_MS = 6L * 60L * 60L * 1000L
-        private const val EVENT_ACTIVITY_DESTROYED = 24
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        const val ANDROID_SYSTEM_PACKAGE = "android"
 
         private val ESSENTIAL_KEYWORDS = listOf(
             "dialer", "phone", "telecom", "contacts", "maps", "navigation", "waze",

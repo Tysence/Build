@@ -321,12 +321,14 @@ data class WindowInspectionSnapshot(
     val youtubeActiveVideoSignature: String = "",
     val isYouTubeInPip: Boolean = false,
     val browserUrlBarText: String? = null,
-    val isBrowserUrlBarFocused: Boolean = false
+    val isBrowserUrlBarFocused: Boolean = false,
+    val isInstagramHomeFeedReelVisible: Boolean = false
 )
 
 enum class RestrictionEnforcementAction {
     NONE,
     NAVIGATE_BACK,
+    SILENT_SWITCH_IN_APP,
     SHOW_SHIELD,
     RESTRICT_YOUTUBE_PLAYBACK,
     RESTRICT_YOUTUBE_PIP
@@ -338,6 +340,24 @@ data class FocusedContentDecision(
     val reasonKey: String = "",
     val detail: String = ""
 )
+
+enum class InstagramSurfaceContext {
+    UNKNOWN,
+    HOME,
+    EXPLORE,
+    PROFILE,
+    DIRECT_INBOX,
+    CHAT_THREAD,
+    REELS
+}
+
+enum class SnapchatSurfaceContext {
+    UNKNOWN,
+    MESSAGES_LIST,
+    CHAT_THREAD,
+    OTHER,
+    SPOTLIGHT
+}
 
 /**
  * Pure Kotlin rule evaluation engine shared by [com.example.guard.GuardAccessibilityService]
@@ -383,7 +403,11 @@ object FocusedContentRuleEngine {
         "fb_shorts_unified_player",
         "reels_viewer",
         "shorts_video_container",
-        "fb_shorts_video_player"
+        "fb_shorts_video_player",
+        "fb_shorts_pager",
+        "fb_shorts_container",
+        "reels_player_container",
+        "fb_shorts_viewer_container"
     )
 
     private val SNAPCHAT_SPOTLIGHT_VIEW_IDS = setOf(
@@ -392,6 +416,55 @@ object FocusedContentRuleEngine {
         "opera_spotlight",
         "spotlight_story_viewer",
         "spotlight_player_container"
+    )
+
+    private val INSTAGRAM_CHAT_THREAD_VIEW_IDS = setOf(
+        "direct_thread_recycler_view",
+        "direct_thread_content_view",
+        "row_thread_composer_edittext",
+        "thread_title",
+        "direct_thread_messages_list",
+        "direct_thread_composer"
+    )
+
+    private val INSTAGRAM_DIRECT_INBOX_VIEW_IDS = setOf(
+        "direct_inbox_recycler_view",
+        "inbox_refreshable_thread_list_recyclerview",
+        "direct_inbox_search_row"
+    )
+
+    private val INSTAGRAM_EXPLORE_VIEW_IDS = setOf(
+        "explore_grid",
+        "discovery_grid",
+        "action_bar_search_edit_text",
+        "search_edit_text"
+    )
+
+    private val INSTAGRAM_PROFILE_VIEW_IDS = setOf(
+        "profile_header",
+        "profile_tabs_container",
+        "row_profile_header",
+        "profile_scoreboard"
+    )
+
+    private val INSTAGRAM_HOME_VIEW_IDS = setOf(
+        "stories_tray",
+        "feed_recycler_view",
+        "main_feed_container",
+        "action_bar_inbox_button",
+        "direct_inbox_button"
+    )
+
+    private val SNAPCHAT_CHAT_THREAD_VIEW_IDS = setOf(
+        "chat_message_list",
+        "chat_input_text_field",
+        "input_bar_edit_text",
+        "chat_header_title"
+    )
+
+    private val SNAPCHAT_MESSAGES_LIST_VIEW_IDS = setOf(
+        "friends_feed",
+        "feed_recycler_view"
     )
 
     /**
@@ -428,10 +501,11 @@ object FocusedContentRuleEngine {
             else -> YouTubePipTransition.NONE
         }
 
-        // 1. YouTube Shorts — restricted ONLY when the user explicitly enabled Shorts restriction.
+        // 1. YouTube Shorts — restricted when Shorts blocking is active, OR when Approved Channels Only
+        //    identifies an unapproved Shorts creator.
         if (resolvedSurface == YouTubeSurfaceState.SHORTS) {
-            return if (settings.youtubeBlockShorts) {
-                YouTubeEvaluationOutcome(
+            if (settings.youtubeBlockShorts) {
+                return YouTubeEvaluationOutcome(
                     decision = FocusedContentDecision(
                         action = RestrictionEnforcementAction.RESTRICT_YOUTUBE_PLAYBACK,
                         title = "YouTube Shorts",
@@ -445,17 +519,52 @@ object FocusedContentRuleEngine {
                     ),
                     pipTransition = pipTransition
                 )
-            } else {
-                YouTubeEvaluationOutcome(
-                    decision = FocusedContentDecision(),
-                    updatedState = YouTubeSessionState(
-                        surfaceState = YouTubeSurfaceState.SHORTS,
-                        verification = YouTubePlaybackVerification.NONE,
-                        isInPip = false
-                    ),
-                    pipTransition = pipTransition
-                )
             }
+            if (settings.youtubeApprovedChannelsOnly) {
+                val shortsIdentity = resolveEffectiveWatchIdentity(snapshot)
+                if (shortsIdentity != null && shortsIdentity.hasAnyIdentity) {
+                    val matched = matchApprovedChannel(shortsIdentity, approvedChannels)
+                    return if (matched != null) {
+                        YouTubeEvaluationOutcome(
+                            decision = FocusedContentDecision(),
+                            updatedState = YouTubeSessionState(
+                                surfaceState = YouTubeSurfaceState.SHORTS,
+                                verification = YouTubePlaybackVerification.APPROVED,
+                                matchedApprovedIdentifier = matched.channelIdentifier,
+                                lastVerifiedElapsedMs = nowElapsedMs,
+                                isInPip = false
+                            ),
+                            pipTransition = pipTransition
+                        )
+                    } else {
+                        YouTubeEvaluationOutcome(
+                            decision = FocusedContentDecision(
+                                action = RestrictionEnforcementAction.RESTRICT_YOUTUBE_PLAYBACK,
+                                title = "YouTube Focus",
+                                reasonKey = REASON_YOUTUBE_CHANNEL,
+                                detail = shortsIdentity.bestLabel
+                            ),
+                            updatedState = YouTubeSessionState(
+                                surfaceState = YouTubeSurfaceState.SHORTS,
+                                verification = YouTubePlaybackVerification.RESTRICTED_UNAPPROVED,
+                                matchedApprovedIdentifier = null,
+                                lastVerifiedElapsedMs = nowElapsedMs,
+                                isInPip = false
+                            ),
+                            pipTransition = pipTransition
+                        )
+                    }
+                }
+            }
+            return YouTubeEvaluationOutcome(
+                decision = FocusedContentDecision(),
+                updatedState = YouTubeSessionState(
+                    surfaceState = YouTubeSurfaceState.SHORTS,
+                    verification = YouTubePlaybackVerification.NONE,
+                    isInPip = false
+                ),
+                pipTransition = pipTransition
+            )
         }
 
         // 2. Picture-in-Picture (PiP) playback state — separate from normal browse/watch.
@@ -646,6 +755,29 @@ object FocusedContentRuleEngine {
             )
         }
 
+        // Case A2: Same watch session already known to be unapproved/unverified (e.g., rotated to fullscreen
+        // or timer expired while controls are hidden): restrict immediately without another settle wait.
+        if (!videoChanged &&
+            previousState.surfaceState == YouTubeSurfaceState.WATCH_PLAYER &&
+            (previousState.verification == YouTubePlaybackVerification.RESTRICTED_UNAPPROVED ||
+                previousState.verification == YouTubePlaybackVerification.RESTRICTED_UNVERIFIED)
+        ) {
+            val isUnapproved = previousState.verification == YouTubePlaybackVerification.RESTRICTED_UNAPPROVED
+            return YouTubeEvaluationOutcome(
+                decision = FocusedContentDecision(
+                    action = RestrictionEnforcementAction.RESTRICT_YOUTUBE_PLAYBACK,
+                    title = "YouTube Focus",
+                    reasonKey = if (isUnapproved) REASON_YOUTUBE_CHANNEL else REASON_YOUTUBE_UNVERIFIED_CHANNEL,
+                    detail = if (isUnapproved) "Unapproved YouTube channel" else "Channel identity could not be verified."
+                ),
+                updatedState = previousState.copy(
+                    surfaceState = YouTubeSurfaceState.WATCH_PLAYER,
+                    isInPip = false
+                ),
+                pipTransition = pipTransition
+            )
+        }
+
         // Case B: Brief metadata settle window when opening a video so fast layout inflation doesn't
         // falsely interrupt an approved creator before YouTube renders the owner row.
         val unverifiedStart = if (previousState.watchUnverifiedSinceElapsedMs > 0L && !videoChanged) {
@@ -721,7 +853,7 @@ object FocusedContentRuleEngine {
                 SocialPlatform.INSTAGRAM -> {
                     if (settings.instagramBlockReels && isInstagramReelsScreen(snapshot)) {
                         FocusedContentDecision(
-                            action = RestrictionEnforcementAction.NAVIGATE_BACK,
+                            action = RestrictionEnforcementAction.SILENT_SWITCH_IN_APP,
                             title = "Instagram Reels",
                             reasonKey = REASON_INSTAGRAM_REELS,
                             detail = "Instagram Reels is restricted by Focused Content."
@@ -731,7 +863,7 @@ object FocusedContentRuleEngine {
                 SocialPlatform.FACEBOOK -> {
                     if (settings.facebookBlockReels && isFacebookReelsScreen(snapshot)) {
                         FocusedContentDecision(
-                            action = RestrictionEnforcementAction.NAVIGATE_BACK,
+                            action = RestrictionEnforcementAction.SILENT_SWITCH_IN_APP,
                             title = "Facebook Reels",
                             reasonKey = REASON_FACEBOOK_REELS,
                             detail = "Facebook Reels is restricted by Focused Content."
@@ -741,7 +873,7 @@ object FocusedContentRuleEngine {
                 SocialPlatform.SNAPCHAT -> {
                     if (settings.snapchatBlockSpotlight && isSnapchatSpotlightScreen(snapshot)) {
                         FocusedContentDecision(
-                            action = RestrictionEnforcementAction.NAVIGATE_BACK,
+                            action = RestrictionEnforcementAction.SILENT_SWITCH_IN_APP,
                             title = "Snapchat Spotlight",
                             reasonKey = REASON_SNAPCHAT_SPOTLIGHT,
                             detail = "Snapchat Spotlight is restricted by Focused Content."
@@ -759,7 +891,7 @@ object FocusedContentRuleEngine {
             val host = WebsiteValidator.extractHostFromAddressBar(rawUrl) ?: return FocusedContentDecision()
             if (shouldBlockWebsite(host, settings.browserMode, websites)) {
                 return FocusedContentDecision(
-                    action = RestrictionEnforcementAction.SHOW_SHIELD,
+                    action = RestrictionEnforcementAction.SILENT_SWITCH_IN_APP,
                     title = "Browser Focus",
                     reasonKey = REASON_BROWSER_WEBSITE,
                     detail = host
@@ -866,11 +998,12 @@ object FocusedContentRuleEngine {
     }
 
     fun isInstagramReelsScreen(snapshot: WindowInspectionSnapshot): Boolean {
+        if (snapshot.isInstagramHomeFeedReelVisible) return true
         val localIds = snapshot.viewIds.map { it.substringAfter(":id/", it).lowercase() }
         if (localIds.any { it in INSTAGRAM_REELS_VIEW_IDS }) return true
         return snapshot.selectedTabDescriptions.any { desc ->
             val lower = desc.trim().lowercase()
-            lower == "reels" || lower == "reels tab"
+            lower == "reels" || lower == "reels tab" || lower.startsWith("reels,")
         }
     }
 
@@ -890,6 +1023,65 @@ object FocusedContentRuleEngine {
             val lower = desc.trim().lowercase()
             lower == "spotlight" || lower.startsWith("spotlight,")
         }
+    }
+
+    fun classifyInstagramSurface(snapshot: WindowInspectionSnapshot): InstagramSurfaceContext {
+        if (isInstagramReelsScreen(snapshot)) return InstagramSurfaceContext.REELS
+        val localIds = snapshot.viewIds.map { it.substringAfter(":id/", it).lowercase() }.toSet()
+        val selectedLower = snapshot.selectedTabDescriptions.map { it.trim().lowercase() }
+
+        if (localIds.any { it in INSTAGRAM_CHAT_THREAD_VIEW_IDS }) {
+            return InstagramSurfaceContext.CHAT_THREAD
+        }
+        if (localIds.any { it in INSTAGRAM_DIRECT_INBOX_VIEW_IDS } ||
+            selectedLower.any {
+                it == "messages" || it.startsWith("messages,") || it.startsWith("messages ") ||
+                    it == "direct" || it.startsWith("direct,") || it.startsWith("direct ") ||
+                    it == "inbox" || it.startsWith("inbox,") ||
+                    it.endsWith("unread messages") || it.endsWith("unread message")
+            }
+        ) {
+            return InstagramSurfaceContext.DIRECT_INBOX
+        }
+        if (localIds.any { it in INSTAGRAM_EXPLORE_VIEW_IDS } ||
+            selectedLower.any { it == "search and explore" || it == "explore" || it == "search" }
+        ) {
+            return InstagramSurfaceContext.EXPLORE
+        }
+        if (localIds.any { it in INSTAGRAM_PROFILE_VIEW_IDS } ||
+            selectedLower.any { it == "profile" || it.startsWith("profile,") }
+        ) {
+            return InstagramSurfaceContext.PROFILE
+        }
+        if (localIds.any { it in INSTAGRAM_HOME_VIEW_IDS } ||
+            selectedLower.any { it == "home" || it.startsWith("home,") }
+        ) {
+            return InstagramSurfaceContext.HOME
+        }
+        return InstagramSurfaceContext.UNKNOWN
+    }
+
+    fun classifySnapchatSurface(snapshot: WindowInspectionSnapshot): SnapchatSurfaceContext {
+        if (isSnapchatSpotlightScreen(snapshot)) return SnapchatSurfaceContext.SPOTLIGHT
+        val localIds = snapshot.viewIds.map { it.substringAfter(":id/", it).lowercase() }.toSet()
+        val selectedLower = snapshot.selectedTabDescriptions.map { it.trim().lowercase() }
+
+        if (localIds.any { it in SNAPCHAT_CHAT_THREAD_VIEW_IDS }) {
+            return SnapchatSurfaceContext.CHAT_THREAD
+        }
+        if (localIds.any { it in SNAPCHAT_MESSAGES_LIST_VIEW_IDS } ||
+            selectedLower.any {
+                it == "chat" || it.startsWith("chat,") || it.startsWith("chat ") ||
+                    it == "chats" || it.startsWith("chats,") ||
+                    it == "messages" || it.startsWith("messages,")
+            }
+        ) {
+            return SnapchatSurfaceContext.MESSAGES_LIST
+        }
+        if (localIds.isNotEmpty() || selectedLower.isNotEmpty()) {
+            return SnapchatSurfaceContext.OTHER
+        }
+        return SnapchatSurfaceContext.UNKNOWN
     }
 
     /**

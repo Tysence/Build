@@ -2,60 +2,58 @@ package com.example.data.usage
 
 /**
  * Selects the screen-time aggregation source used by [UsageTracker] and [LiveUsageEngine].
+ *
+ * Per the event-sourced architecture, [EVENTS] (UsageStatsManager.queryEvents / API 35+
+ * UsageEventsQuery persisted into Room's canonical `usage_sessions` + `screen_intervals` ledger)
+ * is the sole authoritative source of truth for daily and weekly screen-time calculations.
  */
 enum class ScreenTimeSource {
     /**
-     * Reconstructs exact foreground intervals from UsageStatsManager.queryEvents via
-     * [ScreenTimeCalculator] (default, supports custom "Day starts at" offsets and 6h lookback).
+     * Event-sourced reconstruction from UsageStatsManager.queryEvents() / API 35+ UsageEventsQuery
+     * via [SessionReconstructionEngine] and persisted Room ledger (sole authoritative source).
      */
     EVENTS,
 
     /**
-     * Reads UsageStatsManager.queryUsageStats(INTERVAL_DAILY, dayStart, now), keeping only
-     * buckets belonging to the logical day and merging duplicates.
-     * Valid only when "Day starts at" is Midnight (0); falls back to [EVENTS] otherwise.
+     * Retained only for offline diagnostic comparison and pre-install historical estimation;
+     * NEVER used as the source of truth for active daily or weekly calculations.
      */
     SYSTEM_DAILY
 }
 
 /**
  * Authoritative measurement source that produced a screen-time snapshot or live reading.
- * Recorded on every [DayUsageSnapshot], [LiveUsageSweep], and [LiveUsage] so the pipeline
- * never silently switches or mixes incompatible sources.
  */
 enum class MeasurementSource {
-    /** Reconstructed from UsageStatsManager.queryEvents() via ScreenTimeCalculator. */
+    /** Reconstructed from UsageStatsManager.queryEvents() / UsageEventsQuery via SessionReconstructionEngine. */
     EVENTS,
 
-    /** Configured directly to UsageStatsManager.INTERVAL_DAILY buckets (midnight-only). */
+    /** Read from immutable finalized sessions persisted in Room's canonical ledger (`usage_sessions` + `screen_intervals`). */
+    LEDGER,
+
+    /** Combined immutable persisted Room ledger + ephemeral in-flight live projection for currently open sessions. */
+    LEDGER_PLUS_LIVE,
+
+    /** Retained for diagnostic reporting only (never used for active daily/weekly totals). */
     SYSTEM_DAILY,
 
-    /**
-     * Explicit fallback to reconstructed UsageEvents when SYSTEM_DAILY is active for a
-     * midnight-aligned day but INTERVAL_DAILY has no valid/suitable buckets for the reporting
-     * window (e.g. right after midnight before first bucket flush, or timezone-skewed bucket).
-     */
+    /** Explicit event-based fallback indicator retained for backward compatibility. */
     EVENTS_FALLBACK,
 
-    /**
-     * Explicit fallback to verified INTERVAL_DAILY buckets when EVENTS had zero in-window
-     * events for a midnight-aligned day (e.g. OS event-log eviction or delayed flush).
-     */
+    /** Diagnostic-only indicator; not used for active daily/weekly totals. */
     SYSTEM_DAILY_FALLBACK,
 
-    /** No OS signal available (missing usage permission, null service, or future window). */
+    /** No OS signal or persisted ledger data available (missing usage permission, null service, or future window). */
     NONE
 }
 
 object ScreenTimeConfig {
     /**
-     * Active screen-time source. Defaults to [ScreenTimeSource.SYSTEM_DAILY] so midnight-aligned
-     * days prioritize Android's authoritative system-aggregated INTERVAL_DAILY statistics (with
-     * explicit non-mixing fallback to EVENTS when unsuitable, such as custom dayStartHour != 0,
-     * timezone-skewed buckets, or uninitialized post-midnight buckets).
+     * Sole authoritative screen-time source: UsageEvents event-sourced pipeline persisted to Room.
+     * queryUsageStats() / INTERVAL_DAILY is banned from active daily & weekly calculations.
      */
     @Volatile
-    var SOURCE: ScreenTimeSource = ScreenTimeSource.SYSTEM_DAILY
+    var SOURCE: ScreenTimeSource = ScreenTimeSource.EVENTS
 
     /**
      * Controls whether offline usage diagnostics (for today, yesterday, and recent history) are

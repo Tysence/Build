@@ -116,6 +116,12 @@ class LiveUsageEngine(
     )
     val liveUsage: StateFlow<LiveUsage> = _liveUsage.asStateFlow()
 
+    fun isBuildCurrentlyResumed(): Boolean = synchronized(stateLock) { isBuildResumed }
+
+    fun currentObservedForegroundPackage(): String? = synchronized(stateLock) {
+        if (isBuildResumed) ownPackage else observedForegroundPackage
+    }
+
     private fun isActiveUnlockedNow(): Boolean =
         clock.isScreenInteractive() && clock.isDeviceUnlocked()
 

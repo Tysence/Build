@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -268,128 +270,15 @@ fun CustomNotificationEditorSheet(
                 label = "editor_type_trigger_section"
             ) { activeType ->
                 if (activeType == CustomNotificationType.TIME_BASED) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TimePickerCard(
-                            hourOfDay = hourOfDay,
-                            minute = minute,
-                            is24Hour = is24Hour,
-                            onTimeChange = { h, m ->
-                                hourOfDay = h
-                                minute = m
-                            }
-                        )
-
-                        // Repetition mode selector
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(R.string.custom_notifications_repeat_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = cs.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                RepeatChip(
-                                    label = stringResource(R.string.custom_notifications_repeat_once),
-                                    selected = repeatMode == NotificationRepeatMode.ONCE,
-                                    onClick = {
-                                        repeatMode = NotificationRepeatMode.ONCE
-                                        validationError = null
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("editor_repeat_once")
-                                )
-                                RepeatChip(
-                                    label = stringResource(R.string.custom_notifications_repeat_daily),
-                                    selected = repeatMode == NotificationRepeatMode.DAILY,
-                                    onClick = {
-                                        repeatMode = NotificationRepeatMode.DAILY
-                                        validationError = null
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("editor_repeat_daily")
-                                )
-                                RepeatChip(
-                                    label = stringResource(R.string.custom_notifications_repeat_weekdays),
-                                    selected = repeatMode == NotificationRepeatMode.WEEKDAYS,
-                                    onClick = {
-                                        repeatMode = NotificationRepeatMode.WEEKDAYS
-                                        validationError = null
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("editor_repeat_weekdays")
-                                )
-                            }
+                    TimePickerCard(
+                        hourOfDay = hourOfDay,
+                        minute = minute,
+                        is24Hour = is24Hour,
+                        onTimeChange = { h, m ->
+                            hourOfDay = h
+                            minute = m
                         }
-
-                        // Weekday pills when WEEKDAYS repetition is selected
-                        MotionExpandableContainer(
-                            expanded = repeatMode == NotificationRepeatMode.WEEKDAYS,
-                            label = "editor_weekdays_expand"
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.custom_notifications_select_days_label),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = cs.onSurfaceVariant
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    orderedWeekdayBits.forEach { bit ->
-                                        val selected = CustomNotificationPolicy.isWeekdaySelected(weekdaysMask, bit)
-                                        val letter = stringResource(weekdayLetterRes(bit))
-                                        val fullShort = stringResource(weekdayShortRes(bit))
-                                        val bgColor by animateColorAsState(
-                                            targetValue = if (selected) cs.primary else cs.surfaceContainerHigh,
-                                            animationSpec = tokens.motion.colorSpec,
-                                            label = "weekday_bg_$bit"
-                                        )
-                                        val fgColor by animateColorAsState(
-                                            targetValue = if (selected) cs.onPrimary else cs.onSurface,
-                                            animationSpec = tokens.motion.colorSpec,
-                                            label = "weekday_fg_$bit"
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(42.dp)
-                                                .clip(CircleShape)
-                                                .background(bgColor)
-                                                .clickable {
-                                                    weekdaysMask = CustomNotificationPolicy.toggleWeekdayBit(weekdaysMask, bit)
-                                                    if (validationError == NotificationValidationError.NO_WEEKDAYS_SELECTED) {
-                                                        validationError = null
-                                                    }
-                                                }
-                                                .semantics { contentDescription = fullShort }
-                                                .testTag("editor_weekday_$bit"),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = letter,
-                                                style = MaterialTheme.typography.labelLarge.copy(
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = fgColor
-                                            )
-                                        }
-                                    }
-                                }
-                                if (validationError == NotificationValidationError.NO_WEEKDAYS_SELECTED) {
-                                    Text(
-                                        text = stringResource(R.string.custom_notifications_error_no_weekdays),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = cs.error
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    )
                 } else {
                     // Screen-Time-Based threshold configuration
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -472,6 +361,124 @@ fun CustomNotificationEditorSheet(
                                 color = cs.error
                             )
                         }
+                    }
+                }
+            }
+
+            // Repetition mode selector shared across Time-based and Screen-time reminders
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.custom_notifications_repeat_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = cs.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RepeatChip(
+                        label = stringResource(R.string.custom_notifications_repeat_once),
+                        selected = repeatMode == NotificationRepeatMode.ONCE,
+                        onClick = {
+                            repeatMode = NotificationRepeatMode.ONCE
+                            validationError = null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("editor_repeat_once")
+                    )
+                    RepeatChip(
+                        label = stringResource(R.string.custom_notifications_repeat_daily),
+                        selected = repeatMode == NotificationRepeatMode.DAILY,
+                        onClick = {
+                            repeatMode = NotificationRepeatMode.DAILY
+                            validationError = null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("editor_repeat_daily")
+                    )
+                    RepeatChip(
+                        label = stringResource(R.string.custom_notifications_repeat_weekdays),
+                        selected = repeatMode == NotificationRepeatMode.WEEKDAYS,
+                        onClick = {
+                            repeatMode = NotificationRepeatMode.WEEKDAYS
+                            validationError = null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("editor_repeat_weekdays")
+                    )
+                }
+            }
+
+            // Weekday pills when WEEKDAYS repetition is selected
+            MotionExpandableContainer(
+                expanded = repeatMode == NotificationRepeatMode.WEEKDAYS,
+                label = "editor_weekdays_expand"
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.custom_notifications_select_days_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = cs.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        orderedWeekdayBits.forEach { bit ->
+                            val selected = CustomNotificationPolicy.isWeekdaySelected(weekdaysMask, bit)
+                            val letter = stringResource(weekdayLetterRes(bit))
+                            val fullShort = stringResource(weekdayShortRes(bit))
+                            val bgColor by animateColorAsState(
+                                targetValue = if (selected) cs.primary else cs.surfaceContainerHigh,
+                                animationSpec = tokens.motion.colorSpec,
+                                label = "weekday_bg_$bit"
+                            )
+                            val fgColor by animateColorAsState(
+                                targetValue = if (selected) cs.onPrimary else cs.onSurface,
+                                animationSpec = tokens.motion.colorSpec,
+                                label = "weekday_fg_$bit"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        weekdaysMask = CustomNotificationPolicy.toggleWeekdayBit(weekdaysMask, bit)
+                                        if (validationError == NotificationValidationError.NO_WEEKDAYS_SELECTED) {
+                                            validationError = null
+                                        }
+                                    }
+                                    .semantics { contentDescription = fullShort }
+                                    .testTag("editor_weekday_$bit"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(bgColor),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = letter,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = fgColor
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (validationError == NotificationValidationError.NO_WEEKDAYS_SELECTED) {
+                        Text(
+                            text = stringResource(R.string.custom_notifications_error_no_weekdays),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.error
+                        )
                     }
                 }
             }
@@ -615,7 +622,7 @@ private fun RepeatChip(
             width = 1.dp,
             color = if (selected) cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.6f)
         ),
-        modifier = modifier.height(42.dp)
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
             Text(

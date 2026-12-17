@@ -690,16 +690,49 @@ private fun CustomNotificationCard(
 }
 
 @Composable
+private fun formatRepeatLabel(
+    entity: CustomNotificationEntity,
+    weekStartsMonday: Boolean
+): String {
+    return when (NotificationRepeatMode.fromStored(entity.repeatMode)) {
+        NotificationRepeatMode.ONCE -> stringResource(R.string.custom_notifications_repeat_once)
+        NotificationRepeatMode.DAILY -> stringResource(R.string.custom_notifications_repeat_daily)
+        NotificationRepeatMode.WEEKDAYS -> {
+            val ordered = CustomNotificationPolicy.orderedWeekdayBits(weekStartsMonday)
+            val selected = ordered.filter {
+                CustomNotificationPolicy.isWeekdaySelected(entity.weekdaysMask, it)
+            }
+            if (selected.size == 7) {
+                stringResource(R.string.custom_notifications_repeat_daily)
+            } else if (selected.isEmpty()) {
+                stringResource(R.string.custom_notifications_repeat_weekdays)
+            } else {
+                selected.map { stringResource(weekdayShortRes(it)) }.joinToString(", ")
+            }
+        }
+    }
+}
+
+@Composable
 private fun formatTriggerSummary(
     entity: CustomNotificationEntity,
     is24Hour: Boolean,
     weekStartsMonday: Boolean
 ): String {
+    val repeatLabel = formatRepeatLabel(
+        entity = entity,
+        weekStartsMonday = weekStartsMonday
+    )
     return when (CustomNotificationType.fromStored(entity.type)) {
         CustomNotificationType.SCREEN_TIME_BASED -> {
-            stringResource(
+            val thresholdText = stringResource(
                 R.string.custom_notifications_trigger_screen_time,
                 formatDuration(entity.thresholdMinutes)
+            )
+            stringResource(
+                R.string.custom_notifications_trigger_screen_time_format,
+                thresholdText,
+                repeatLabel
             )
         }
         CustomNotificationType.TIME_BASED -> {
@@ -708,23 +741,6 @@ private fun formatTriggerSummary(
                 minute = entity.minute,
                 is24Hour = is24Hour
             )
-            val repeatLabel = when (NotificationRepeatMode.fromStored(entity.repeatMode)) {
-                NotificationRepeatMode.ONCE -> stringResource(R.string.custom_notifications_repeat_once)
-                NotificationRepeatMode.DAILY -> stringResource(R.string.custom_notifications_repeat_daily)
-                NotificationRepeatMode.WEEKDAYS -> {
-                    val ordered = CustomNotificationPolicy.orderedWeekdayBits(weekStartsMonday)
-                    val selected = ordered.filter {
-                        CustomNotificationPolicy.isWeekdaySelected(entity.weekdaysMask, it)
-                    }
-                    if (selected.size == 7) {
-                        stringResource(R.string.custom_notifications_repeat_daily)
-                    } else if (selected.isEmpty()) {
-                        stringResource(R.string.custom_notifications_repeat_weekdays)
-                    } else {
-                        selected.map { stringResource(weekdayShortRes(it)) }.joinToString(", ")
-                    }
-                }
-            }
             stringResource(
                 R.string.custom_notifications_trigger_time_format,
                 formattedTime,

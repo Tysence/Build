@@ -78,6 +78,7 @@ import com.example.ui.components.premiumHorizontalSlideTransform
 import com.example.ui.components.premiumVerticalTickTransform
 import com.example.ui.screens.DayDetailSheetContent
 import com.example.ui.screens.MyIslandOverviewCard
+import com.example.ui.screens.discipline.DisciplineReportTopBarButton
 import com.example.ui.theme.IsleCard
 import com.example.ui.theme.LocalIsleDesign
 import java.util.Locale
@@ -110,7 +111,9 @@ fun ExpressStatsContent(
     onOpenIslandTab: () -> Unit,
     onOpenFocusTimer: () -> Unit = {},
     onDeleteFocusSession: (Long) -> Unit,
-    onSubpageActiveChange: (Boolean) -> Unit
+    onSubpageActiveChange: (Boolean) -> Unit,
+    showDisciplineReportButton: Boolean = false,
+    onOpenDisciplineReport: () -> Unit = {}
 ) {
     val tokens = LocalIsleDesign.current
     val cs = MaterialTheme.colorScheme
@@ -239,16 +242,29 @@ fun ExpressStatsContent(
                             .padding(top = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Centered bold "Statistics" header
-                        Text(
-                            text = stringResource(R.string.stats_title),
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = cs.onBackground,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        // Centered bold "Statistics" header with right-top Discipline Report button when active
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stats_title),
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = cs.onBackground,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = if (showDisciplineReportButton) 52.dp else 0.dp)
+                            )
+                            if (showDisciplineReportButton) {
+                                DisciplineReportTopBarButton(
+                                    onClick = onOpenDisciplineReport,
+                                    modifier = Modifier.align(Alignment.CenterEnd)
+                                )
+                            }
+                        }
 
                         // Overview | Activity segmented pill
                         ExpressSegmentedPill(

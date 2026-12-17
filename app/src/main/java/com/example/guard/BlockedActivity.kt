@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +51,8 @@ import com.example.ui.theme.LocalIsleDesign
 enum class ShieldMode {
     DAILY_LIMIT,
     APP_BLOCKED,
-    FOCUSED_CONTENT;
+    FOCUSED_CONTENT,
+    DISCIPLINE_LIMIT;
 
     companion object {
         fun fromExtra(raw: String?): ShieldMode =
@@ -128,6 +130,7 @@ class BlockedActivity : ComponentActivity() {
                                             ShieldMode.DAILY_LIMIT -> Icons.Rounded.HourglassBottom
                                             ShieldMode.APP_BLOCKED -> Icons.Rounded.Block
                                             ShieldMode.FOCUSED_CONTENT -> Icons.Rounded.FilterCenterFocus
+                                            ShieldMode.DISCIPLINE_LIMIT -> Icons.Rounded.Lock
                                         },
                                         contentDescription = null,
                                         tint = cs.primary,
@@ -141,6 +144,7 @@ class BlockedActivity : ComponentActivity() {
                                     ShieldMode.DAILY_LIMIT -> stringResource(R.string.blocked_daily_limit_title, appLabel)
                                     ShieldMode.APP_BLOCKED -> stringResource(R.string.blocked_app_title, appLabel)
                                     ShieldMode.FOCUSED_CONTENT -> stringResource(R.string.blocked_focused_content_title, appLabel)
+                                    ShieldMode.DISCIPLINE_LIMIT -> stringResource(R.string.blocked_discipline_limit_title)
                                 },
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                                 color = cs.onBackground,
@@ -149,9 +153,15 @@ class BlockedActivity : ComponentActivity() {
                             )
 
                             val reasonDetail = reasonDetailState.value
-                            if (mode == ShieldMode.FOCUSED_CONTENT && reasonDetail.isNotBlank()) {
+                            val detailText = when {
+                                mode == ShieldMode.DISCIPLINE_LIMIT ->
+                                    reasonDetail.ifBlank { stringResource(R.string.blocked_discipline_limit_detail) }
+                                mode == ShieldMode.FOCUSED_CONTENT && reasonDetail.isNotBlank() -> reasonDetail
+                                else -> ""
+                            }
+                            if (detailText.isNotBlank()) {
                                 Text(
-                                    text = reasonDetail,
+                                    text = detailText,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = cs.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
@@ -204,13 +214,13 @@ class BlockedActivity : ComponentActivity() {
     }
 
     private fun goHomeAndFinish() {
-        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_HOME)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        }
-        val launched = runCatching { startActivity(homeIntent) }.isSuccess
-        if (!launched) {
-            GuardAccessibilityService.requestGoHome()
+        val wentHomeViaService = GuardAccessibilityService.requestGoHome()
+        if (!wentHomeViaService) {
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            }
+            runCatching { startActivity(homeIntent) }
         }
         finishAndRemoveTask()
     }

@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Build</string>
-    <string name="app_version_footer">BUILD v15.6.3</string>
+    <string name="app_version_footer">BUILD v16.5.0</string>
 
     <!-- Navigation -->
     <string name="nav_trend">Trend</string>
@@ -222,7 +222,7 @@
     <string name="privacy_stored_body">• Daily screen-time totals, limits, and top app summaries (Room database)\n• Your excluded essential app package list and placed island pieces (Room database)\n• Banked energy, coins, island expansion, style, and local profile photo (DataStore &amp; app files)\n\nNothing ever leaves your phone: Build has no INTERNET permission, no accounts, no analytics, no ads, and Android cloud backup is disabled.</string>
     <string name="about_title">About Build</string>
     <string name="about_tagline">A calm, 100% offline screen-time sanctuary where mindful days slowly grow a voxel island.</string>
-    <string name="about_version_label">Version 15.6.3 • 100% On-Device</string>
+    <string name="about_version_label">Version 16.5.0 • 100% On-Device</string>
 
     <!-- Excluded Apps Sheet -->
     <string name="excluded_title">Exclude Essential Apps</string>
@@ -370,6 +370,7 @@
     <string name="nav_plan">Plan</string>
     <string name="cd_navigate_back">Back</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
 
     <!-- Theme & Option Enums -->
     <string name="color_theme_build">Build</string>
@@ -570,7 +571,7 @@
     <string name="about_share_button">Share</string>
     <string name="about_made_by_prefix">Made with ☕ by</string>
     <string name="about_maker_name">@Tysence</string>
-    <string name="about_version_short">v15.6.3</string>
+    <string name="about_version_short">v16.5.0</string>
     <string name="about_license_footer">© 2026 Tysence. Build is made available under the PolyForm Noncommercial License 1.0.0, with additional terms, and comes with no warranty. Tap to read the license.</string>
 
     <!-- Minimal Style -->
@@ -887,8 +888,9 @@
     <string name="custom_notifications_repeat_weekdays">Weekdays</string>
     <string name="custom_notifications_select_days_label">Select days</string>
     <string name="custom_notifications_threshold_label">Screen-time threshold</string>
-    <string name="custom_notifications_threshold_desc">Triggers once per day when your counted screen time reaches this duration. Excluded apps stay excluded.</string>
+    <string name="custom_notifications_threshold_desc">Triggers when your counted screen time reaches this duration according to your repeat schedule. Excluded apps stay excluded.</string>
     <string name="custom_notifications_trigger_screen_time">At %1$s screen time</string>
+    <string name="custom_notifications_trigger_screen_time_format">%1$s · %2$s</string>
     <string name="custom_notifications_trigger_time_format">%1$s · %2$s</string>
     <string name="custom_notifications_status_enabled">Enabled</string>
     <string name="custom_notifications_status_disabled">Disabled</string>
@@ -989,17 +991,34 @@
 
     <string name="focused_categories_section">Categories</string>
     <string name="focused_configure_cta">Configure</string>
-    <string name="focused_always_on_note">Focused Content rules are permanent—they stay active outside Focus sessions, during Vacation Mode, and after device restarts until you turn them off.</string>
+    <string name="focused_always_on_note">Focused Content runs silently on-device without popups or leaving the app. Set an optional daily watch timer (up to 3 hours) per category—it only runs while you are watching restricted content, pauses automatically when you stop, enforces once time runs out, and resets at 12:00 AM midnight each day.</string>
+
+    <!-- Focused Content Per-Category Timer (max 3 hours) -->
+    <string name="focused_timer_card_title">Watch Timer</string>
+    <string name="focused_timer_card_subtitle">Daily allowance while watching restricted content (resets at 12:00 AM, max 3 hours)</string>
+    <string name="focused_timer_off_label">No timer</string>
+    <string name="focused_timer_custom_cta">Custom (max 3h)</string>
+    <string name="focused_timer_custom_hide_cta">Hide custom</string>
+    <string name="focused_timer_remaining_pill">%1$s left</string>
+    <string name="focused_timer_paused_pill">Paused · %1$s</string>
+    <string name="focused_timer_configured_pill">Timer: %1$s</string>
+    <string name="focused_timer_exhausted_pill">Time\'s up</string>
+    <string name="focused_timer_active_caption">Running while you watch — pauses automatically when you stop, and restricts once time runs out.</string>
+    <string name="focused_timer_paused_caption">Paused with %1$s left — resumes automatically when you watch restricted content again.</string>
+    <string name="focused_timer_armed_caption">Ready — starts only when you watch restricted content and pauses automatically whenever you stop.</string>
+    <string name="focused_timer_exhausted_caption">Time\'s up — Focused Content is actively enforcing until 12:00 AM midnight (when your daily timer resets). Tap a timer or re-enable to reset now.</string>
+    <string name="focused_timer_idle_caption">When enabled, counts down only while watching restricted content, pauses automatically when you stop, and resets daily at 12:00 AM (up to 3 hours).</string>
+    <string name="focused_timer_manual_caption">No timer set — restricts immediately whenever this category is enabled.</string>
 
     <!-- Category: YouTube Focus -->
     <string name="focused_youtube_title">YouTube Focus</string>
-    <string name="focused_youtube_subtitle">Block Shorts and limit viewing to approved channels.</string>
+    <string name="focused_youtube_subtitle">Silently quiet Shorts and unapproved videos on screen.</string>
     <string name="focused_youtube_enable_title">Enable YouTube Focus</string>
     <string name="focused_youtube_enable_desc">Apply your YouTube rules whenever YouTube is open.</string>
     <string name="focused_youtube_block_shorts_title">Restrict YouTube Shorts</string>
-    <string name="focused_youtube_block_shorts_desc">Automatically exits the Shorts player and Shorts feed inside the YouTube app.</string>
+    <string name="focused_youtube_block_shorts_desc">Silently quiets YouTube Shorts on screen without overlays, tab switching, or exiting YouTube.</string>
     <string name="focused_youtube_approved_only_title">Restrict unapproved channels</string>
-    <string name="focused_youtube_approved_only_desc">Best-effort filtering on video watch pages that blocks videos when the visible channel name isn\'t in your approved list.</string>
+    <string name="focused_youtube_approved_only_desc">Best-effort filtering on video watch pages that silently quiets videos on screen when the visible channel isn\'t in your approved list.</string>
     <string name="focused_youtube_approved_channels_section">Approved Channels</string>
     <string name="focused_youtube_add_channel_cta">Add channel</string>
     <string name="focused_youtube_channel_input_label">Channel URL, @handle, or UC ID</string>
@@ -1015,42 +1034,41 @@
     <string name="focused_youtube_error_invalid">Unrecognized channel format. Use @handle, UC… ID, or youtube.com/@handle.</string>
     <string name="focused_youtube_error_duplicate">This YouTube channel is already in your approved list.</string>
     <string name="focused_youtube_summary_rules">%1$s · %2$d approved</string>
-    <string name="focused_youtube_summary_shorts_only">Shorts blocked</string>
+    <string name="focused_youtube_summary_shorts_only">Shorts quieted</string>
     <string name="focused_youtube_summary_channels_only">Approved channels only</string>
-    <string name="focused_youtube_summary_both">Shorts &amp; unapproved blocked</string>
+    <string name="focused_youtube_summary_both">Shorts &amp; unapproved quieted</string>
     <string name="focused_youtube_summary_none">No rules selected</string>
-    <string name="focused_content_beta_badge">Beta</string>
     <string name="focused_youtube_toast_unapproved">Video restricted by YouTube Focus. YouTube remains open for browsing.</string>
     <string name="focused_youtube_toast_unverified">Video restricted because its channel could not be verified.</string>
     <string name="focused_youtube_toast_shorts">YouTube Shorts is restricted by Focused Content.</string>
     <string name="focused_youtube_toast_pip">YouTube Picture-in-Picture restricted. For full PiP blocking, turn off PiP in Android Settings → Apps → YouTube.</string>
     <string name="focused_youtube_limitation_title">YouTube detection &amp; PiP notes</string>
-    <string name="focused_youtube_limitation_body">YouTube Focus restricts only violating playback (Shorts and unapproved or unverified videos) while keeping YouTube open for browsing. Standard YouTube layouts do not expose internal UC channel IDs to Android Accessibility, so Build matches exact channel handles or exact full display names and fails closed when a playing video\'s channel cannot be verified. For Picture-in-Picture (PiP), Android does not allow third-party apps to revoke YouTube\'s PiP permission and YouTube hides channel identity inside PiP windows; Build attempts Accessibility-based PiP dismissal for unapproved or unverified videos, and for guaranteed PiP blocking you can turn off PiP in Android Settings → Apps → YouTube → Picture-in-picture.</string>
+    <string name="focused_youtube_limitation_body">YouTube Focus silently quiets violating playback (Shorts and unapproved or unverified videos) directly on screen without showing overlays, switching tabs, or leaving YouTube. Standard YouTube layouts do not expose internal UC channel IDs to Android Accessibility, so Build matches exact channel handles or exact full display names and fails closed when a playing video\'s channel cannot be verified. For Picture-in-Picture (PiP), Android does not allow third-party apps to revoke YouTube\'s PiP permission and YouTube hides channel identity inside PiP windows; Build attempts silent Accessibility-based PiP quieting/dismissal for unapproved or unverified videos, and for guaranteed PiP blocking you can turn off PiP in Android Settings → Apps → YouTube → Picture-in-picture.</string>
     <string name="focused_app_installed_version">Installed · v%1$s</string>
     <string name="focused_app_installed_plain">Installed</string>
     <string name="focused_app_not_installed">Not installed on this device</string>
 
     <!-- Category: Social Media Focus -->
     <string name="focused_social_title">Social Media Focus</string>
-    <string name="focused_social_subtitle">Block Instagram Reels, Facebook Reels, and Snapchat Spotlight.</string>
+    <string name="focused_social_subtitle">Quiet Instagram Reels, Facebook Reels, and Snapchat Spotlight.</string>
     <string name="focused_social_enable_title">Enable Social Media Focus</string>
-    <string name="focused_social_enable_desc">Restrict short-form distraction feeds while keeping messaging, profiles, and normal features working.</string>
+    <string name="focused_social_enable_desc">Silently quiet short-form feeds and switch to a safe screen inside the app while keeping messaging, profiles, and normal features working.</string>
     <string name="focused_social_platforms_section">Supported Apps</string>
     <string name="focused_social_instagram_title">Instagram — Restrict Reels</string>
-    <string name="focused_social_instagram_desc">Exits the Reels tab and Reels viewer without blocking DMs, camera, or profiles.</string>
+    <string name="focused_social_instagram_desc">Silently quiets Reels and switches directly to the Messages tab inside Instagram without exiting the app.</string>
     <string name="focused_social_facebook_title">Facebook — Restrict Reels</string>
-    <string name="focused_social_facebook_desc">Exits Facebook Reels viewers while keeping Groups, Events, and Marketplace accessible.</string>
+    <string name="focused_social_facebook_desc">Silently quiets Facebook Reels and switches to another screen inside Facebook without exiting the app.</string>
     <string name="focused_social_snapchat_title">Snapchat — Restrict Spotlight</string>
-    <string name="focused_social_snapchat_desc">Exits the Spotlight feed while keeping Snaps and Chats usable.</string>
+    <string name="focused_social_snapchat_desc">Silently quiets Spotlight and switches to another screen inside Snapchat without exiting the app.</string>
     <string name="focused_social_summary_count">%1$d of 3 apps enabled</string>
     <string name="focused_social_limitation_title">Platform limitations</string>
-    <string name="focused_social_limitation_body">Build detects Reels and Spotlight locally using Android Accessibility view identifiers and tab state. If Instagram, Facebook, or Snapchat redesigns its interface in a future update, detection may require a Build update. Uninstalled apps are shown as Unsupported.</string>
+    <string name="focused_social_limitation_body">Build detects Reels and Spotlight locally using Android Accessibility view identifiers and tab state, then silently quiets playback and switches inside the app (to the Messages tab on Instagram) without showing overlays. If Instagram, Facebook, or Snapchat redesigns its interface in a future update, detection may require a Build update. Uninstalled apps are shown as Unsupported.</string>
 
     <!-- Category: Browser Focus -->
     <string name="focused_browser_title">Browser Focus</string>
     <string name="focused_browser_subtitle">Filter websites by Blocklist or Allowlist in supported browsers.</string>
     <string name="focused_browser_enable_title">Enable Browser Focus</string>
-    <string name="focused_browser_enable_desc">Inspect the address bar of supported browsers locally and block restricted domains.</string>
+    <string name="focused_browser_enable_desc">Inspect the address bar of supported browsers locally and silently navigate away from restricted domains.</string>
     <string name="focused_browser_mode_section">Filtering Mode</string>
     <string name="focused_browser_mode_blocklist">Blocklist</string>
     <string name="focused_browser_mode_allowlist">Allowlist</string>
@@ -1079,4 +1097,115 @@
     <string name="focused_browser_summary_allowlist">Allowlist · %1$d allowed</string>
     <string name="focused_browser_limitation_title">Offline browser filtering notes</string>
     <string name="focused_browser_limitation_body">To stay 100% offline with zero internet or VPN permissions, Browser Focus reads only the address bar of supported Android browsers via Accessibility. It cannot filter embedded in-app WebViews, Chrome Custom Tabs without a visible URL bar, or unsupported browsers.</string>
+
+    <!-- Discipline Mode & Obsession Mode -->
+    <string name="blocked_discipline_limit_title">Daily Limit Reached</string>
+    <string name="blocked_discipline_limit_detail">Discipline Mode has blocked apps until your next daily reset. Only Phone and Settings remain accessible.</string>
+
+    <string name="discipline_mode_section_title">DISCIPLINE MODE</string>
+    <string name="discipline_mode_title">Discipline Mode</string>
+    <string name="discipline_mode_desc">Enforce focus sessions and strict daily screen-time limits (up to 4 hours max).</string>
+    <string name="discipline_dashboard_row_title">Discipline Status &amp; Controls</string>
+    <string name="discipline_dashboard_row_subtitle_active">Manage status, daily limit &amp; Obsession Mode</string>
+    <string name="discipline_dashboard_row_subtitle_permissions">Permissions needed for full enforcement</string>
+    <string name="discipline_dashboard_row_subtitle_obsession">Obsession Mode active · Minimal locked</string>
+
+    <string name="discipline_screen_title">Discipline</string>
+    <string name="discipline_screen_subtitle">Uninterruptible focus sessions and strict daily screen-time enforcement.</string>
+    <string name="discipline_status_active">ACTIVE</string>
+    <string name="discipline_status_permissions_needed">PERMISSIONS NEEDED</string>
+    <string name="discipline_status_inactive">INACTIVE</string>
+
+    <string name="discipline_permissions_title">Required Permissions</string>
+    <string name="discipline_permissions_body">Strict daily screen-time blocking requires Usage Access and Build Guard Accessibility. Without both enabled, Build cannot track daily usage or block apps when your limit is reached.</string>
+    <string name="discipline_perm_usage_label">Usage Access</string>
+    <string name="discipline_perm_accessibility_label">Build Guard Accessibility</string>
+    <string name="discipline_perm_granted">Granted</string>
+    <string name="discipline_perm_missing">Required</string>
+    <string name="discipline_perm_reconnecting">Enabled · Waiting for service</string>
+    <string name="discipline_open_usage_settings">Enable Usage Access</string>
+    <string name="discipline_open_accessibility_settings">Enable Accessibility</string>
+
+    <string name="discipline_focus_section_title">Uninterruptible Focus Sessions</string>
+    <string name="discipline_focus_active_status">Focus session locked</string>
+    <string name="discipline_focus_idle_status">Ready for next focus session</string>
+    <string name="discipline_focus_desc">While Discipline Mode is enabled, active timed focus sessions cannot be paused or exited early until the timer finishes. Flowtime sessions can still be stopped normally.</string>
+
+    <string name="discipline_daily_section_title">Strict Daily Screen-Time Limit</string>
+    <string name="discipline_daily_usage_progress">%1$s of %2$s used today</string>
+    <string name="discipline_daily_enforced_badge">PHONE CALLS ONLY</string>
+    <string name="discipline_daily_monitoring_badge">MONITORING</string>
+    <string name="discipline_daily_reset_note">Resets daily at %1$s. When the limit is reached, only %2$s remains accessible for phone calls.</string>
+    <string name="discipline_change_daily_limit_cta">Change Daily Limit (%1$s)</string>
+    <string name="discipline_phone_app_default_name">Phone</string>
+    <string name="discipline_phone_app_title">Phone App: %1$s</string>
+    <string name="discipline_phone_app_desc">Automatically selected from your device. Only this Phone app remains accessible when your daily screen-time limit is reached.</string>
+    <string name="discipline_commitment_locked_note">Discipline Mode can only be turned off while today\'s screen-time usage is under 50% of your daily limit.</string>
+    <string name="discipline_turn_off_locked_banner">Today\'s screen-time usage is %1$d%%. Discipline Mode can only be turned off when usage is under 50%% of your daily limit.</string>
+
+    <string name="action_yes">Yes</string>
+    <string name="action_no">No</string>
+    <string name="discipline_enable_confirm_body">Are you sure, you can handle discipline?</string>
+    <string name="discipline_vacation_blocked_title">Vacation Mode Is Active</string>
+    <string name="discipline_vacation_blocked_body">Discipline Mode cannot be turned on while Vacation Mode is active. Turn off Vacation Mode first.</string>
+    <string name="discipline_enable_blocked_title">Daily Limit Must Be 4 Hours or Less</string>
+    <string name="discipline_enable_blocked_body">Your current daily screen-time limit is %1$s. Lower your daily screen-time limit to 4 hours or less to turn on Discipline Mode.</string>
+    <string name="discipline_disable_blocked_title">Cannot Turn Off Discipline Mode Yet</string>
+    <string name="discipline_disable_blocked_body">Today\'s screen-time usage is currently %1$d%% of your daily limit. Discipline Mode can only be turned off when today\'s usage is under 50%%.</string>
+    <string name="discipline_disable_confirm_title">Leave Discipline Mode?</string>
+    <string name="discipline_disable_confirm_body">Warning: Turning off Discipline Mode will permanently delete all Discipline Mode records, including time spent in Discipline Mode, Discipline focus sessions, and active Obsession Mode status. This cannot be undone.</string>
+    <string name="discipline_disable_confirm_cta">Leave &amp; Delete Records</string>
+
+    <string name="discipline_report_open_cd">Open Discipline Report</string>
+    <string name="discipline_report_title">Discipline Report</string>
+    <string name="discipline_report_live_badge">LIVE</string>
+    <string name="discipline_report_time_spent_label">Time in Discipline</string>
+    <string name="discipline_report_started_at">Since %1$s</string>
+    <string name="discipline_report_daily_budget_label">Daily Budget</string>
+    <string name="discipline_report_obsession_on">ACTIVE</string>
+    <string name="discipline_report_obsession_off">OFF</string>
+    <string name="discipline_report_obsession_off_state">Inactive</string>
+    <string name="discipline_report_obsession_active_duration">%1$s</string>
+    <string name="discipline_report_focus_section_title">FOCUS LOG</string>
+    <string name="discipline_report_focus_count_label">Sessions</string>
+    <string name="discipline_report_focus_total_time_label">Focused</string>
+    <string name="discipline_report_focus_default_name">Focus Session</string>
+    <string name="discipline_report_focus_empty_title">No focus sessions recorded</string>
+    <string name="discipline_report_share_cd">Share report</string>
+    <string name="discipline_report_share_label">Share</string>
+    <string name="discipline_report_share_chooser">Share Discipline Report</string>
+    <string name="discipline_report_share_error">Could not share report image.</string>
+    <string name="discipline_report_share_more_sessions">+%1$d more</string>
+    <string name="discipline_report_share_footer">Build · %1$s</string>
+
+    <string name="obsession_mode_title">OBSESSION MODE</string>
+    <string name="obsession_mode_label">Obsession Mode</string>
+    <string name="obsession_mode_desc">Lock Build to Minimal style and require system-wide grayscale.</string>
+    <string name="obsession_indicator_style_locked">Minimal Style: LOCKED</string>
+    <string name="obsession_indicator_grayscale_active">System Grayscale: ACTIVE</string>
+    <string name="obsession_indicator_status_active">Obsession Status: ACTIVE</string>
+    <string name="obsession_grayscale_required_title">System-wide Grayscale required</string>
+    <string name="obsession_grayscale_disabled_body">Obsession Mode cannot activate until Android system-wide Grayscale is turned on. Go to Settings → Accessibility → Color correction → Grayscale, then return and tap Verify &amp; Activate.</string>
+    <string name="obsession_grayscale_wrong_mode_body">Color correction is enabled, but it is not set to Grayscale. Switch Color correction to Grayscale in Android Accessibility settings, then return and tap Verify &amp; Activate.</string>
+    <string name="obsession_grayscale_unavailable_body">Build could not read Android\'s system color-correction setting on this device. Obsession Mode requires verified system-wide Grayscale and cannot activate.</string>
+    <string name="obsession_grayscale_oem_note">Menu names vary by device (for example: Accessibility → Color and motion → Color correction → Grayscale).</string>
+    <string name="obsession_open_grayscale_settings">Open Color Correction Settings</string>
+    <string name="obsession_verify_and_activate">Verify &amp; Activate</string>
+    <string name="obsession_deactivated_notice_title">Obsession Mode deactivated</string>
+    <string name="obsession_deactivated_notice_body">System-wide Grayscale was turned off or changed. Build restored your previous app style. Discipline Mode remains active.</string>
+    <string name="obsession_previous_style_note">Previous style (%1$s) will be restored when Obsession Mode ends.</string>
+    <string name="obsession_limitations_title">Android system notes</string>
+    <string name="obsession_limitations_body">Build uses Android\'s real system-wide Grayscale setting and Accessibility guard without special ADB or root permissions. Android allows revoking Accessibility or changing system Grayscale in Settings at any time; Build monitors these changes and updates status honestly.</string>
+
+    <string name="app_style_locked_badge">Locked</string>
+    <string name="app_style_locked_trailing">%1$s · Locked</string>
+    <string name="app_style_obsession_locked_banner_title">Locked to Minimal by Obsession Mode</string>
+    <string name="app_style_obsession_locked_banner_body">Classic and Express styles are unavailable while Obsession Mode is active. Your previous style will be restored automatically when Obsession Mode is turned off.</string>
+
+    <string name="pref_discipline_daily_limit_max">Discipline Mode active: daily screen-time limit can be changed up to 4 hours max.</string>
+    <string name="pref_discipline_vacation_locked">Unavailable while Discipline Mode is active.</string>
+
+    <string name="focus_discipline_lock_badge">Discipline Lock</string>
+    <string name="focus_discipline_active_note">Discipline Mode is active. Focus sessions cannot be paused or exited early until completion.</string>
+    <string name="focus_discipline_back_blocked">Discipline Mode: session is locked until completion.</string>
 </resources>

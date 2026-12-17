@@ -277,6 +277,7 @@ object CustomNotificationScheduler {
         if (due.isEmpty()) return@withLock 0
 
         var deliveredCount = 0
+        val disabledIds = mutableSetOf<Long>()
         for (item in due) {
             val posted = CustomNotificationDisplayer.showNotification(
                 context = appContext,
@@ -285,14 +286,26 @@ object CustomNotificationScheduler {
                 message = item.message
             )
             if (posted) {
+                val keepEnabled = CustomNotificationPolicy.shouldStayEnabledAfterTrigger(item)
                 dao.markCustomNotificationTriggered(
                     id = item.id,
                     dateIso = logicalTodayIso,
                     triggeredAtMs = nowWallMs,
-                    keepEnabled = true
+                    keepEnabled = keepEnabled
                 )
+                if (!keepEnabled) {
+                    disabledIds += item.id
+                }
                 deliveredCount += 1
             }
+        }
+        if (disabledIds.isNotEmpty()) {
+            val hasRemainingEnabledScreenTime = all.any { item ->
+                item.isEnabled &&
+                    item.id !in disabledIds &&
+                    CustomNotificationType.fromStored(item.type) == CustomNotificationType.SCREEN_TIME_BASED
+            }
+            syncScreenTimeWorker(appContext, hasRemainingEnabledScreenTime)
         }
         deliveredCount
     }

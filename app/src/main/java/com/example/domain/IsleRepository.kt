@@ -40,10 +40,21 @@ import com.example.data.usage.LiveUsageClock
 import com.example.data.usage.LiveUsageEngine
 import com.example.data.usage.LiveUsageSnapshotReader
 import com.example.data.usage.LiveUsageSweep
+import com.example.data.usage.LedgerSyncOutcome
 import com.example.data.usage.MidnightScheduler
 import com.example.data.usage.ScreenTimeConfig
+import com.example.data.usage.UsageEventSource
+import com.example.data.usage.UsageLedgerSynchronizer
 import com.example.data.usage.UsageTracker
+import com.example.domain.discipline.DisciplineFocusSessionRecord
+import com.example.domain.discipline.DisciplineModeState
+import com.example.domain.discipline.DisciplinePolicy
+import com.example.domain.discipline.DisciplineReconcileResult
+import com.example.domain.discipline.DisciplineToggleResult
+import com.example.domain.discipline.GrayscaleVerification
+import com.example.domain.discipline.ObsessionActivationResult
 import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentCategory
 import com.example.domain.focused.FocusedContentEnvironment
 import com.example.domain.focused.SocialPlatform
 import com.example.domain.focused.SupportedBrowsers
@@ -52,8 +63,11 @@ import com.example.domain.focused.WebsiteValidationResult
 import com.example.domain.focused.WebsiteValidator
 import com.example.domain.focused.YouTubeChannelValidator
 import com.example.domain.focused.YouTubeValidationResult
+import com.example.guard.DetectedPhoneApp
+import com.example.guard.DisciplinePhoneAppResolver
 import com.example.guard.GuardAccessibilityHelper
 import com.example.guard.GuardAccessibilityService
+import com.example.guard.SystemGrayscaleHelper
 import com.example.ui.theme.AutoBackupFrequency
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +135,8 @@ class IsleRepository private constructor(
     private val backupDirOverride: File? = null,
     private val clockOverride: VacationClock? = null,
     private val usageSnapshotOverride: ((IsleDate, Set<String>, Int, Boolean) -> DayUsageSnapshot)? = null,
-    private val hasUsagePermissionOverride: (() -> Boolean)? = null
+    private val hasUsagePermissionOverride: (() -> Boolean)? = null,
+    private val usageEventSourceOverride: UsageEventSource? = null
 ) {
     private val dao: IsleDao = database.isleDao()
 
@@ -140,27 +155,38 @@ class IsleRepository private constructor(
     val focusedWebsitesFlow: Flow<List<FocusedWebsiteEntity>> = dao.observeFocusedWebsites()
 
     private val vacationClock: VacationClock = clockOverride ?: AndroidVacationClock(context)
+    private val activeEventSource: UsageEventSource = usageEventSourceOverride ?: usageTracker
+    val usageLedgerSynchronizer: UsageLedgerSynchronizer = UsageLedgerSynchronizer(
+        ledgerDao = database.usageLedgerDao(),
+        eventSource = activeEventSource,
+        clock = vacationClock,
+        ownPackage = context.packageName
+    )
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
+    private val liveEngineRef = java.util.concurrent.atomic.AtomicReference<LiveUsageEngine?>(null)
 
     private fun hasUsagePermission(): Boolean =
-        hasUsagePermissionOverride?.invoke() ?: usageTracker.hasUsageAccessPermission()
+        hasUsagePermissionOverride?.invoke() ?: activeEventSource.hasUsageAccessPermission()
 
-    private fun readUsageSnapshot(
+    private suspend fun readUsageSnapshot(
         date: IsleDate,
         excludedPackages: Set<String>,
         dayStartHour: Int,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        projectedPackagesFilter: Set<String>? = null
     ): DayUsageSnapshot {
         val override = usageSnapshotOverride
         if (override != null) {
             return override(date, excludedPackages, dayStartHour, forceRefresh)
         }
-        return usageTracker.readRealUsageForDate(
+        return usageLedgerSynchronizer.syncAndReadDay(
             date = date,
             excludedPackages = excludedPackages,
             dayStartHour = dayStartHour,
-            forceRefresh = forceRefresh
+            forceSync = forceRefresh,
+            projectedPackagesFilter = projectedPackagesFilter,
+            buildSlices = { byPkg, excl -> usageTracker.buildAppSlices(byPkg, excl) }
         )
     }
 
@@ -185,11 +211,17 @@ class IsleRepository private constructor(
                         tz
                     )
                     val hasPerm = hasUsagePermission()
+                    val engine = liveEngineRef.get()
+                    val fgFilter = when {
+                        engine?.isBuildCurrentlyResumed() == true -> setOf(context.packageName)
+                        else -> engine?.currentObservedForegroundPackage()?.let { setOf(it) }
+                    }
                     val snapshot = readUsageSnapshot(
                         date = logicalToday,
                         excludedPackages = excludedSet,
                         dayStartHour = prefs.dayStartHour,
-                        forceRefresh = forceRefresh
+                        forceRefresh = forceRefresh,
+                        projectedPackagesFilter = fgFilter
                     )
                     val (fallbackStartMs, fallbackEndMs) = logicalToday.dayWindowMillis(prefs.dayStartHour, tz)
                     LiveUsageSweep(
@@ -220,8 +252,9 @@ class IsleRepository private constructor(
         },
         clock = object : LiveUsageClock {
             override fun elapsedRealtimeMillis(): Long = vacationClock.elapsedRealtimeMillis()
-            override fun isScreenInteractive(): Boolean = usageTracker.isScreenInteractive()
-            override fun isDeviceUnlocked(): Boolean = usageTracker.isScreenInteractiveAndUnlocked()
+            override fun isScreenInteractive(): Boolean = activeEventSource.isScreenInteractive()
+            override fun isDeviceUnlocked(): Boolean =
+                activeEventSource.isScreenInteractive() && !activeEventSource.isKeyguardLocked()
             override fun wallTimeMillis(): Long = vacationClock.wallTimeMillis()
         },
         scope = engineScope,
@@ -230,7 +263,7 @@ class IsleRepository private constructor(
                 runCatching { syncTodayAndRollover() }
             }
         }
-    )
+    ).also { liveEngineRef.set(it) }
 
     private val vacationController: VacationLockController = VacationLockController(
         store = object : VacationLockStore {
@@ -785,9 +818,10 @@ class IsleRepository private constructor(
         val safeEnd = endedAtMs.coerceAtLeast(startedAtMs)
         val prefs = preferences.getSnapshot()
         val logicalDate = VacationPolicy.logicalDateFor(safeEnd, prefs.dayStartHour)
+        val sanitizedName = FocusSessionPolicy.sanitizeSessionName(sessionName)
         dao.insertFocusSession(
             FocusSessionEntity(
-                sessionName = FocusSessionPolicy.sanitizeSessionName(sessionName),
+                sessionName = sanitizedName,
                 dateIso = logicalDate.toIso(),
                 startedAtMs = startedAtMs,
                 endedAtMs = safeEnd,
@@ -796,6 +830,17 @@ class IsleRepository private constructor(
                 completed = completed
             )
         )
+        if (prefs.disciplineModeEnabled && completed) {
+            preferences.appendDisciplineFocusSession(
+                DisciplineFocusSessionRecord(
+                    id = safeEnd,
+                    sessionName = sanitizedName,
+                    startedAtMs = startedAtMs,
+                    endedAtMs = safeEnd,
+                    durationSeconds = safeDuration
+                )
+            )
+        }
     }
 
     suspend fun deleteFocusSession(id: Long) = withContext(Dispatchers.IO) {
@@ -997,6 +1042,12 @@ class IsleRepository private constructor(
             val excludedSet = dao.getExcludedPackageNames().toSet()
             val hasPerm = hasUsagePermission()
 
+            // Incrementally harvest closed UsageEvents into the immutable Room ledger first so
+            // both past-day finalization and today's dashboard read from persisted closed sessions.
+            if (usageSnapshotOverride == null && hasPerm) {
+                usageLedgerSynchronizer.syncIncremental(dayStartHour = prefs.dayStartHour)
+            }
+
             var history = dao.getDailyUsageSnapshot()
             val datesToFinalize = LinkedHashSet<IsleDate>()
 
@@ -1151,6 +1202,23 @@ class IsleRepository private constructor(
                 }
             }
 
+            // Reconcile Discipline Mode daily-limit latch on rollover and latch if reached today.
+            preferences.clearDisciplineDailyLimitLatchIfStale(todayIso)
+            val disciplinePrefs = preferences.getSnapshot()
+            if (disciplinePrefs.disciplineModeEnabled && liveToday.hasUsagePermission &&
+                DisciplinePolicy.isDailyLimitEnforced(
+                    disciplineEnabled = true,
+                    usedMillisToday = liveToday.totalMillis,
+                    dailyGoalMinutes = disciplinePrefs.dailyGoalMinutes,
+                    latchedDateIso = disciplinePrefs.disciplineDailyLimitLatchDateIso,
+                    todayDateIso = todayIso
+                )
+            ) {
+                preferences.latchDisciplineDailyLimitReached(todayIso)
+            }
+
+            preferences.resetFocusedTimersForNewDayIfDue(vacationClock.wallTimeMillis())
+
             runAutoBackupIfDue()
 
             TodaySyncResult(
@@ -1160,6 +1228,16 @@ class IsleRepository private constructor(
                 hasUsagePermission = liveToday.hasUsagePermission
             )
         }
+    }
+
+    /**
+     * Entry point for lightweight offline background harvesting via [com.example.data.usage.UsageSyncWorker].
+     */
+    suspend fun syncUsageLedgerBackground(): LedgerSyncOutcome = withContext(Dispatchers.IO) {
+        val prefs = preferences.getSnapshot()
+        val outcome = usageLedgerSynchronizer.syncIncremental(dayStartHour = prefs.dayStartHour)
+        runCatching { syncTodayAndRollover() }
+        outcome
     }
 
     suspend fun hasLocalAutoBackup(): Boolean = withContext(Dispatchers.IO) {
@@ -1447,6 +1525,8 @@ class IsleRepository private constructor(
     suspend fun clearProgressOnly() = withContext(Dispatchers.IO) {
         val activeVacation = vacationController.isCurrentlyLocked()
         dao.clearAllDays()
+        database.usageLedgerDao().clearAllLedgerData()
+        usageLedgerSynchronizer.clearEphemeralCache()
         dao.clearPlacedPieces()
         dao.clearFocusSessions()
         preferences.resetEconomyAndProgress(preserveActiveVacation = activeVacation)
@@ -1472,6 +1552,8 @@ class IsleRepository private constructor(
     suspend fun resetAllLocalData() = withContext(Dispatchers.IO) {
         val activeVacation = vacationController.isCurrentlyLocked()
         dao.clearAllDays()
+        database.usageLedgerDao().clearAllLedgerData()
+        usageLedgerSynchronizer.clearEphemeralCache()
         dao.clearExcludedApps()
         dao.clearAppLimits()
         dao.clearBlockedApps()
@@ -1495,6 +1577,10 @@ class IsleRepository private constructor(
         preferences.setFocusedFacebookBlockReels(false)
         preferences.setFocusedSnapchatBlockSpotlight(false)
         preferences.setFocusedBrowserEnabled(false)
+        FocusedContentCategory.entries.forEach { cat ->
+            preferences.setFocusedCategoryTimerMinutes(cat, 0)
+        }
+        preferences.setDisciplineModeEnabled(false)
         preferences.setCustomQuote("")
         preferences.clearLastAutoBackup()
         runCatching { BackupStorage.deleteAllAutoBackups(context, backupDirOverride) }
@@ -1611,6 +1697,7 @@ class IsleRepository private constructor(
 
     suspend fun setFocusedYoutubeEnabled(enabled: Boolean) {
         preferences.setFocusedYoutubeEnabled(enabled)
+        MidnightScheduler.scheduleNextFocusedMidnightReset(context, preferences.getSnapshot().focusedContentSettings)
         GuardAccessibilityService.requestFocusedContentSync()
     }
 
@@ -1626,32 +1713,119 @@ class IsleRepository private constructor(
 
     suspend fun setFocusedSocialEnabled(enabled: Boolean) {
         preferences.setFocusedSocialEnabled(enabled)
+        MidnightScheduler.scheduleNextFocusedMidnightReset(context, preferences.getSnapshot().focusedContentSettings)
         GuardAccessibilityService.requestFocusedContentSync()
     }
 
     suspend fun setFocusedInstagramBlockReels(enabled: Boolean) {
         preferences.setFocusedInstagramBlockReels(enabled)
+        MidnightScheduler.scheduleNextFocusedMidnightReset(context, preferences.getSnapshot().focusedContentSettings)
         GuardAccessibilityService.requestFocusedContentSync()
     }
 
     suspend fun setFocusedFacebookBlockReels(enabled: Boolean) {
         preferences.setFocusedFacebookBlockReels(enabled)
+        MidnightScheduler.scheduleNextFocusedMidnightReset(context, preferences.getSnapshot().focusedContentSettings)
         GuardAccessibilityService.requestFocusedContentSync()
     }
 
     suspend fun setFocusedSnapchatBlockSpotlight(enabled: Boolean) {
         preferences.setFocusedSnapchatBlockSpotlight(enabled)
+        MidnightScheduler.scheduleNextFocusedMidnightReset(context, preferences.getSnapshot().focusedContentSettings)
         GuardAccessibilityService.requestFocusedContentSync()
     }
 
     suspend fun setFocusedBrowserEnabled(enabled: Boolean) {
         preferences.setFocusedBrowserEnabled(enabled)
+        MidnightScheduler.scheduleNextFocusedMidnightReset(context, preferences.getSnapshot().focusedContentSettings)
         GuardAccessibilityService.requestFocusedContentSync()
     }
 
     suspend fun setFocusedBrowserMode(mode: BrowserFilterMode) {
         preferences.setFocusedBrowserMode(mode)
         GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun setFocusedCategoryTimerMinutes(
+        category: FocusedContentCategory,
+        minutes: Int,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        preferences.setFocusedCategoryTimerMinutes(category, minutes, nowWallMs)
+        MidnightScheduler.scheduleNextFocusedMidnightReset(context, preferences.getSnapshot().focusedContentSettings, nowWallMs)
+        GuardAccessibilityService.requestFocusedContentSync()
+    }
+
+    suspend fun resetFocusedTimersForNewDayIfDue(
+        nowWallMs: Long = vacationClock.wallTimeMillis(),
+        notifyService: Boolean = true
+    ): Boolean {
+        val changed = preferences.resetFocusedTimersForNewDayIfDue(nowWallMs)
+        if (changed && notifyService) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        return changed
+    }
+
+    suspend fun startFocusedCategoryTimerIfArmed(
+        category: FocusedContentCategory,
+        nowWallMs: Long = System.currentTimeMillis(),
+        notifyService: Boolean = true
+    ): Long {
+        val startedEndAtMs = preferences.startFocusedCategoryTimerIfArmed(category, nowWallMs)
+        if (startedEndAtMs > 0L && notifyService) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        return startedEndAtMs
+    }
+
+    suspend fun pauseFocusedCategoryTimerIfRunning(
+        category: FocusedContentCategory,
+        nowWallMs: Long = System.currentTimeMillis(),
+        remainingOverrideMs: Long? = null,
+        notifyService: Boolean = true
+    ): Boolean {
+        val changed = preferences.pauseFocusedCategoryTimerIfRunning(category, nowWallMs, remainingOverrideMs)
+        if (changed && notifyService) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        return changed
+    }
+
+    suspend fun pauseAllRunningFocusedTimers(
+        nowWallMs: Long = System.currentTimeMillis(),
+        exceptCategory: FocusedContentCategory? = null,
+        remainingOverrides: Map<FocusedContentCategory, Long> = emptyMap(),
+        notifyService: Boolean = true
+    ): Boolean {
+        val changed = preferences.pauseAllRunningFocusedTimers(nowWallMs, exceptCategory, remainingOverrides)
+        if (changed && notifyService) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        return changed
+    }
+
+    suspend fun reanchorRunningFocusedTimers(
+        remainingByCategory: Map<FocusedContentCategory, Long>,
+        nowWallMs: Long = System.currentTimeMillis(),
+        notifyService: Boolean = false
+    ): Boolean {
+        val changed = preferences.reanchorRunningFocusedTimers(remainingByCategory, nowWallMs)
+        if (changed && notifyService) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        return changed
+    }
+
+    suspend fun expireElapsedFocusedTimers(
+        nowWallMs: Long = System.currentTimeMillis(),
+        notifyService: Boolean = true
+    ): Boolean {
+        val changed = preferences.expireElapsedFocusedTimers(nowWallMs)
+        if (changed && notifyService) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        return changed
     }
 
     suspend fun markFocusedAccessibilityExplained() {
@@ -1684,6 +1858,118 @@ class IsleRepository private constructor(
         )
     }
 
+    // ---- Discipline Mode & Obsession Mode operations ----
+
+    fun currentLogicalDateIso(dayStartHour: Int): String {
+        return VacationPolicy.logicalDateFor(
+            vacationClock.wallTimeMillis(),
+            dayStartHour,
+            vacationClock.timeZone()
+        ).toIso()
+    }
+
+    fun inspectSystemGrayscale(): GrayscaleVerification = SystemGrayscaleHelper.verify(context)
+
+    fun resolveDetectedPhoneApp(): DetectedPhoneApp? = DisciplinePhoneAppResolver.resolvePhoneApp(context)
+
+    suspend fun setDisciplineModeEnabled(
+        enabled: Boolean,
+        usedMillisTodayOverride: Long? = null
+    ): DisciplineToggleResult = withContext(Dispatchers.IO) {
+        val currentPrefs = preferences.getSnapshot()
+        val nowWall = vacationClock.wallTimeMillis()
+        val todayIso = currentLogicalDateIso(currentPrefs.dayStartHour)
+
+        if (enabled) {
+            if (currentPrefs.vacationMode) {
+                return@withContext DisciplineToggleResult.BlockedVacationModeActive
+            }
+            if (!DisciplinePolicy.canEnableDiscipline(currentPrefs.dailyGoalMinutes, vacationModeActive = false)) {
+                return@withContext DisciplineToggleResult.BlockedLimitExceedsMax(
+                    currentLimitMinutes = currentPrefs.dailyGoalMinutes,
+                    maxAllowedMinutes = DisciplinePolicy.MAX_DISCIPLINE_DAILY_LIMIT_MINUTES
+                )
+            }
+            val result = preferences.setDisciplineModeEnabled(true, nowWallMs = nowWall)
+            val live = liveUsageEngine.liveUsage.value
+            val usedToday = usedMillisTodayOverride ?: if (live.hasUsagePermission && live.logicalDate.toIso() == todayIso) {
+                live.totalMillis
+            } else {
+                0L
+            }
+            if (DisciplinePolicy.isDailyLimitEnforced(
+                    disciplineEnabled = true,
+                    usedMillisToday = usedToday,
+                    dailyGoalMinutes = currentPrefs.dailyGoalMinutes,
+                    latchedDateIso = currentPrefs.disciplineDailyLimitLatchDateIso,
+                    todayDateIso = todayIso
+                )
+            ) {
+                preferences.latchDisciplineDailyLimitReached(todayIso)
+            }
+            GuardAccessibilityService.requestFocusedContentSync()
+            return@withContext DisciplineToggleResult.Updated(result)
+        } else {
+            val live = liveUsageEngine.liveUsage.value
+            val usedToday = usedMillisTodayOverride ?: if (live.hasUsagePermission && live.logicalDate.toIso() == todayIso) {
+                live.totalMillis
+            } else {
+                0L
+            }
+            val canDisable = DisciplinePolicy.canDisableDiscipline(
+                usedMillisToday = usedToday,
+                dailyGoalMinutes = currentPrefs.dailyGoalMinutes,
+                latchedDateIso = currentPrefs.disciplineDailyLimitLatchDateIso,
+                todayDateIso = todayIso
+            )
+            if (!canDisable) {
+                val pct = DisciplinePolicy.dailyUsagePercent(usedToday, currentPrefs.dailyGoalMinutes)
+                return@withContext DisciplineToggleResult.BlockedUsageAtOrAboveHalf(
+                    usedPercent = pct.coerceAtLeast(DisciplinePolicy.DISCIPLINE_DISABLE_MAX_USAGE_PERCENT)
+                )
+            }
+            val result = preferences.setDisciplineModeEnabled(false, nowWallMs = nowWall)
+            GuardAccessibilityService.requestFocusedContentSync()
+            return@withContext DisciplineToggleResult.Updated(result)
+        }
+    }
+
+    suspend fun activateObsessionMode(
+        grayscaleOverride: GrayscaleVerification? = null
+    ): ObsessionActivationResult = withContext(Dispatchers.IO) {
+        val verification = grayscaleOverride ?: inspectSystemGrayscale()
+        val result = preferences.activateObsessionMode(
+            grayscale = verification,
+            nowWallMs = vacationClock.wallTimeMillis()
+        )
+        if (result is ObsessionActivationResult.Activated) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        result
+    }
+
+    suspend fun deactivateObsessionMode(): DisciplineModeState = withContext(Dispatchers.IO) {
+        val result = preferences.deactivateObsessionMode()
+        GuardAccessibilityService.requestFocusedContentSync()
+        result
+    }
+
+    suspend fun revalidateDisciplineAndObsession(
+        grayscaleOverride: GrayscaleVerification? = null
+    ): DisciplineReconcileResult = withContext(Dispatchers.IO) {
+        val prefs = preferences.getSnapshot()
+        val todayIso = currentLogicalDateIso(prefs.dayStartHour)
+        val verification = grayscaleOverride ?: inspectSystemGrayscale()
+        val result = preferences.reconcileDisciplineAndObsession(
+            grayscale = verification,
+            todayDateIso = todayIso
+        )
+        if (result.changed) {
+            GuardAccessibilityService.requestFocusedContentSync()
+        }
+        result
+    }
+
     companion object {
         @Volatile
         private var INSTANCE: IsleRepository? = null
@@ -1706,7 +1992,8 @@ class IsleRepository private constructor(
             backupDirOverride: File,
             clockOverride: VacationClock? = null,
             usageSnapshotOverride: ((IsleDate, Set<String>, Int, Boolean) -> DayUsageSnapshot)? = null,
-            hasUsagePermissionOverride: (() -> Boolean)? = null
+            hasUsagePermissionOverride: (() -> Boolean)? = null,
+            usageEventSourceOverride: UsageEventSource? = null
         ): IsleRepository = IsleRepository(
             context = context.applicationContext,
             database = database,
@@ -1715,7 +2002,8 @@ class IsleRepository private constructor(
             backupDirOverride = backupDirOverride,
             clockOverride = clockOverride,
             usageSnapshotOverride = usageSnapshotOverride,
-            hasUsagePermissionOverride = hasUsagePermissionOverride
+            hasUsagePermissionOverride = hasUsagePermissionOverride,
+            usageEventSourceOverride = usageEventSourceOverride
         )
     }
 }

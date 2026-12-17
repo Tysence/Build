@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -53,12 +54,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -83,6 +86,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.local.FocusSessionEntity
 import com.example.domain.FocusBackgroundPreset
@@ -136,9 +142,12 @@ fun FocusTimerSheet(
     onSelectBackgroundPreset: (FocusBackgroundPreset) -> Unit = {},
     onPickCustomBackground: () -> Unit = {},
     onRequestRiskStop: () -> Unit,
+    disciplineModeEnabled: Boolean = false,
+    onEmergencyStopFocus: () -> Unit = {},
     onDeleteFocusSession: (Long) -> Unit = {},
     confettiBurstCounter: Int = 0,
     completionEffect: CompletionEffect = CompletionEffect.CONFETTI,
+    onCheckFocusCompletion: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -170,22 +179,32 @@ fun FocusTimerSheet(
     var optionsTab by remember { mutableStateOf(FocusOptionsTab.BACKGROUND) }
     var showQuoteDialog by remember { mutableStateOf(false) }
     var showExitConfirmDialog by remember { mutableStateOf(false) }
+    var disciplineBackNoticeTick by remember { mutableIntStateOf(0) }
+    var showDisciplineBackNotice by remember { mutableStateOf(false) }
     var nowWallMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val isRunning = sessionState.isRunningAt(nowWallMs)
     val isPaused = sessionState.isPaused
     val isLocked = isRunning || isPaused
+    val isDisciplineSessionLocked = isLocked && disciplineModeEnabled && !sessionState.isFlowtime
     val completed = !sessionState.isFlowtime &&
         sessionState.rewardClaimed &&
         sessionState.minutes > 0 &&
         sessionState.endAtMs == 0L &&
         sessionState.pausedRemainingMs == 0L
+    val isDueUnclaimed = sessionState.isCompletedUnclaimedAt(nowWallMs)
+
+    LaunchedEffect(isDueUnclaimed) {
+        if (isDueUnclaimed) {
+            onCheckFocusCompletion()
+        }
+    }
 
     val activeMode = when {
         isLocked -> if (sessionState.isFlowtime) FocusMode.FLOWTIME else FocusMode.TIMER
         else -> focusMode
     }
-    val isFlowtimeIdle = !isLocked && !completed && activeMode == FocusMode.FLOWTIME
+    val isFlowtimeIdle = !isLocked && !completed && !isDueUnclaimed && activeMode == FocusMode.FLOWTIME
     val isFlowtimeActive = isLocked && sessionState.isFlowtime
 
     LaunchedEffect(isLocked) {
@@ -196,10 +215,30 @@ fun FocusTimerSheet(
             focusManager.clearFocus()
         } else {
             showExitConfirmDialog = false
+            showDisciplineBackNotice = false
         }
     }
 
-    // Keep live countdown / Flowtime stopwatch and "Ends at" readout fresh.
+    LaunchedEffect(disciplineBackNoticeTick) {
+        if (disciplineBackNoticeTick > 0) {
+            showDisciplineBackNotice = true
+            delay(2_400L)
+            showDisciplineBackNotice = false
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                nowWallMs = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Keep live countdown / Flowtime stopwatch and "Ends at" readout phase-locked to exact 1-second boundaries.
     LaunchedEffect(
         sessionState.endAtMs,
         sessionState.pausedRemainingMs,
@@ -211,8 +250,23 @@ fun FocusTimerSheet(
         while (true) {
             val now = System.currentTimeMillis()
             nowWallMs = now
-            val active = sessionState.isRunningAt(now)
-            delay(if (active) 250L else 15_000L)
+            val nextDelayMs = if (sessionState.isRunningAt(now)) {
+                if (sessionState.isFlowtime) {
+                    val elapsedMs = (now - sessionState.startedAtMs).coerceAtLeast(0L)
+                    (1_000L - (elapsedMs % 1_000L) + 4L).coerceIn(50L, 1_004L)
+                } else {
+                    val remainingMsNow = (sessionState.endAtMs - now).coerceAtLeast(0L)
+                    if (remainingMsNow <= 1_000L) {
+                        (remainingMsNow + 5L).coerceAtLeast(50L)
+                    } else {
+                        val mod = remainingMsNow % 1_000L
+                        if (mod == 0L) 1_004L else (mod + 4L).coerceIn(50L, 1_004L)
+                    }
+                }
+            } else {
+                15_000L
+            }
+            delay(nextDelayMs)
         }
     }
 
@@ -310,6 +364,7 @@ fun FocusTimerSheet(
                 showExitConfirmDialog -> showExitConfirmDialog = false
                 showQuoteDialog -> showQuoteDialog = false
                 showOptionsSheet -> showOptionsSheet = false
+                isDisciplineSessionLocked -> disciplineBackNoticeTick += 1
                 isLocked -> Unit
                 activeOverlay != FocusSheetOverlay.NONE -> activeOverlay = FocusSheetOverlay.NONE
                 else -> onDismiss()
@@ -327,6 +382,7 @@ fun FocusTimerSheet(
                 showExitConfirmDialog -> showExitConfirmDialog = false
                 showQuoteDialog -> showQuoteDialog = false
                 showOptionsSheet -> showOptionsSheet = false
+                isDisciplineSessionLocked -> disciplineBackNoticeTick += 1
                 !isLocked && activeOverlay != FocusSheetOverlay.NONE -> activeOverlay = FocusSheetOverlay.NONE
             }
         }
@@ -433,34 +489,54 @@ fun FocusTimerSheet(
                                         }
                                     }
                                 } else {
-                                    // Compact top-left Unlock-to-stop leave button + session header
+                                    // Compact top-left status / leave button while locked
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Surface(
-                                            onClick = {
-                                                tickHaptic()
-                                                showExitConfirmDialog = true
-                                            },
-                                            shape = CircleShape,
-                                            color = chipSurface,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (hasPhotoBackground) Color.White.copy(alpha = 0.16f)
-                                                else cs.outlineVariant.copy(alpha = 0.45f)
-                                            ),
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("focus_risk_stop_button")
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                                    contentDescription = stringResource(R.string.focus_risk_stop_button),
-                                                    tint = primaryInk,
-                                                    modifier = Modifier.size(21.dp)
-                                                )
+                                        if (isDisciplineSessionLocked) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = cs.primaryContainer.copy(alpha = if (hasPhotoBackground) 0.78f else 0.92f),
+                                                border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.5f)),
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .testTag("focus_discipline_lock_badge")
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Lock,
+                                                        contentDescription = stringResource(R.string.focus_discipline_lock_badge),
+                                                        tint = cs.onPrimaryContainer,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            Surface(
+                                                onClick = {
+                                                    tickHaptic()
+                                                    showExitConfirmDialog = true
+                                                },
+                                                shape = CircleShape,
+                                                color = chipSurface,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (hasPhotoBackground) Color.White.copy(alpha = 0.16f)
+                                                    else cs.outlineVariant.copy(alpha = 0.45f)
+                                                ),
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .testTag("focus_risk_stop_button")
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                                        contentDescription = stringResource(R.string.focus_risk_stop_button),
+                                                        tint = primaryInk,
+                                                        modifier = Modifier.size(21.dp)
+                                                    )
+                                                }
                                             }
                                         }
 
@@ -474,10 +550,13 @@ fun FocusTimerSheet(
                                                 maxLines = 1
                                             )
                                             Text(
-                                                text = if (isFlowtimeActive) {
-                                                    stringResource(R.string.focus_flowtime_running_label)
-                                                } else {
-                                                    stringResource(R.string.focus_lock_active_badge)
+                                                text = when {
+                                                    isDisciplineSessionLocked ->
+                                                        stringResource(R.string.focus_discipline_lock_badge)
+                                                    isFlowtimeActive ->
+                                                        stringResource(R.string.focus_flowtime_running_label)
+                                                    else ->
+                                                        stringResource(R.string.focus_lock_active_badge)
                                                 },
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = secondaryInk,
@@ -659,7 +738,7 @@ fun FocusTimerSheet(
                                 }
 
                                 // Idle Mode Switcher (Timer | Flowtime) + Mode-specific controls
-                                if (!isLocked && !completed) {
+                                if (!isLocked && !completed && !isDueUnclaimed) {
                                     FocusModeSwitcher(
                                         selectedMode = activeMode,
                                         chipSurface = chipSurface,
@@ -916,16 +995,36 @@ fun FocusTimerSheet(
                                             )
                                             Text(
                                                 text = stringResource(
-                                                    if (isFlowtimeActive) {
-                                                        R.string.focus_flowtime_lock_active_note
-                                                    } else {
-                                                        R.string.focus_lock_active_note
+                                                    when {
+                                                        isDisciplineSessionLocked -> R.string.focus_discipline_active_note
+                                                        isFlowtimeActive -> R.string.focus_flowtime_lock_active_note
+                                                        else -> R.string.focus_lock_active_note
                                                     }
                                                 ),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = secondaryInk,
                                                 textAlign = TextAlign.Center
                                             )
+                                            AnimatedVisibility(
+                                                visible = showDisciplineBackNotice && isDisciplineSessionLocked,
+                                                enter = fadeIn() + expandVertically(),
+                                                exit = fadeOut() + shrinkVertically()
+                                            ) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = cs.errorContainer.copy(alpha = 0.85f),
+                                                    modifier = Modifier
+                                                        .padding(top = 6.dp)
+                                                        .testTag("focus_discipline_back_notice")
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.focus_discipline_back_blocked),
+                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = cs.onErrorContainer,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -944,7 +1043,7 @@ fun FocusTimerSheet(
                                             bottom = ctaBottomSpacing
                                         )
                                 ) {
-                                    if (completed) {
+                                    if (completed || isDueUnclaimed) {
                                         Button(
                                             onClick = {
                                                 tickHaptic()
@@ -1068,8 +1167,8 @@ fun FocusTimerSheet(
                     )
                 }
 
-                // Exit Focus Confirmation Dialog before triggering device unlock-to-stop
-                if (showExitConfirmDialog && isLocked) {
+                // Exit Focus Confirmation Dialog before triggering device unlock-to-stop (non-Discipline)
+                if (showExitConfirmDialog && isLocked && !isDisciplineSessionLocked) {
                     AlertDialog(
                         onDismissRequest = { showExitConfirmDialog = false },
                         text = {

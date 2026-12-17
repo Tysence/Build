@@ -5,6 +5,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 enum class EffectParticleKind {
     DUST_PUFF,
@@ -50,43 +51,98 @@ data class FallingCoin(
     val isAlive: Boolean get() = ageSec < maxAgeSec
 }
 
+enum class BirdEntryDirection {
+    LEFT,
+    RIGHT
+}
+
+/**
+ * A single soaring sea bird flying across the 3D island along a smooth, randomized analytic flight
+ * path with zero per-frame heap allocations.
+ */
 data class SkyBird(
-    val orbitCenterX: Float,
-    val orbitCenterZ: Float,
-    val orbitRadiusX: Float,
-    val orbitRadiusZ: Float,
-    val altitudeY: Float,
-    var orbitAngleRad: Float,
-    val angularSpeedRadPerSec: Float,
+    val entryDirection: BirdEntryDirection,
+    val startX: Float,
+    val startZ: Float,
+    val endX: Float,
+    val endZ: Float,
+    val curveOffsetX: Float,
+    val curveOffsetZ: Float,
+    val weaveAmpX: Float,
+    val weaveAmpZ: Float,
+    val weavePhaseRad: Float,
+    val baseAltitudeY: Float,
+    val altitudeSlopeY: Float,
+    val arcLiftY: Float,
+    var flightProgress: Float,
+    val progressSpeedPerSec: Float,
     var flapPhaseRad: Float,
+    val flapSpeedRadPerSec: Float,
     val wingSpanDp: Float,
-    val bobAmplitude: Float = 0.22f
+    val bobAmplitude: Float = 0.20f
 ) {
-    fun worldX(angleRad: Float = orbitAngleRad): Float =
-        orbitCenterX + cos(angleRad) * orbitRadiusX
+    val isFinished: Boolean get() = flightProgress >= 1f
 
-    fun worldZ(angleRad: Float = orbitAngleRad): Float =
-        orbitCenterZ + sin(angleRad) * orbitRadiusZ
+    fun worldX(t: Float = flightProgress): Float {
+        val s = sin(PI_F * t)
+        return startX + (endX - startX) * t +
+            curveOffsetX * s +
+            weaveAmpX * sin(TWO_PI * t + weavePhaseRad) * s
+    }
 
-    fun worldY(angleRad: Float = orbitAngleRad): Float =
-        altitudeY + sin(angleRad * 2f + flapPhaseRad * 0.25f) * bobAmplitude
+    fun worldZ(t: Float = flightProgress): Float {
+        val s = sin(PI_F * t)
+        return startZ + (endZ - startZ) * t +
+            curveOffsetZ * s +
+            weaveAmpZ * sin(TWO_PI * t + weavePhaseRad) * s
+    }
 
-    fun velocityX(): Float =
-        -sin(orbitAngleRad) * orbitRadiusX * angularSpeedRadPerSec
+    fun worldY(t: Float = flightProgress): Float {
+        val s = sin(PI_F * t)
+        return baseAltitudeY +
+            altitudeSlopeY * (t - 0.5f) +
+            arcLiftY * s +
+            sin(t * FOUR_PI + flapPhaseRad * 0.25f) * bobAmplitude
+    }
 
-    fun velocityZ(): Float =
-        cos(orbitAngleRad) * orbitRadiusZ * angularSpeedRadPerSec
+    fun velocityX(): Float {
+        val t = flightProgress
+        val s = sin(PI_F * t)
+        val c = cos(PI_F * t)
+        val wAngle = TWO_PI * t + weavePhaseRad
+        val dWeave = TWO_PI * cos(wAngle) * s + sin(wAngle) * PI_F * c
+        return ((endX - startX) + curveOffsetX * PI_F * c + weaveAmpX * dWeave) * progressSpeedPerSec
+    }
 
-    fun velocityY(): Float =
-        cos(orbitAngleRad * 2f + flapPhaseRad * 0.25f) *
-            (2f * angularSpeedRadPerSec + IslandEffectsEngine.BIRD_FLAP_SPEED_RAD_PER_SEC * 0.25f) *
-            bobAmplitude
+    fun velocityZ(): Float {
+        val t = flightProgress
+        val s = sin(PI_F * t)
+        val c = cos(PI_F * t)
+        val wAngle = TWO_PI * t + weavePhaseRad
+        val dWeave = TWO_PI * cos(wAngle) * s + sin(wAngle) * PI_F * c
+        return ((endZ - startZ) + curveOffsetZ * PI_F * c + weaveAmpZ * dWeave) * progressSpeedPerSec
+    }
 
-    fun worldPositionAt(angleRad: Float = orbitAngleRad): VoxelVec3 =
-        VoxelVec3(worldX(angleRad), worldY(angleRad), worldZ(angleRad))
+    fun velocityY(): Float {
+        val t = flightProgress
+        val c = cos(PI_F * t)
+        val bobPhase = t * FOUR_PI + flapPhaseRad * 0.25f
+        val dBobPhaseDt = FOUR_PI * progressSpeedPerSec + flapSpeedRadPerSec * 0.25f
+        return (altitudeSlopeY + arcLiftY * PI_F * c) * progressSpeedPerSec +
+            cos(bobPhase) * dBobPhaseDt * bobAmplitude
+    }
+
+    fun worldPositionAt(t: Float = flightProgress): VoxelVec3 =
+        VoxelVec3(worldX(t), worldY(t), worldZ(t))
 
     fun groundShadowPosition(): VoxelVec3 =
         VoxelVec3(worldX(), 0.08f, worldZ())
+
+    companion object {
+        private const val PI_F = PI.toFloat()
+        private const val TWO_PI = (2.0 * PI).toFloat()
+        private const val FOUR_PI = (4.0 * PI).toFloat()
+    }
 }
 
 /**
@@ -95,11 +151,15 @@ data class SkyBird(
  * - Vector shapes only (zero image files).
  * - Zero GL or Android framework dependencies so every trigger, bounce, and pause condition
  *   can be deterministically unit-tested on the JVM.
- * - Pauses completely when no transient effects or ambient birds are active, when the Island
+ * - Pauses completely when no transient effects or ambient effects are active, when the Island
  *   tab is hidden, when Build is paused, or when the device screen is off.
+ * - Bird appearances are genuinely randomized per session and per flock: randomized spawn timing,
+ *   entry direction (left or right), cross-island curved flight paths, flock size, intervals, and
+ *   occasional bird-free visits.
  */
 class IslandEffectsEngine(
-    initialBirdsEnabled: Boolean = true
+    initialBirdsEnabled: Boolean = true,
+    private val birdRandom: Random = Random.Default
 ) {
     private val _particles = ArrayList<EffectParticle>(64)
     val particles: List<EffectParticle> get() = _particles
@@ -111,6 +171,16 @@ class IslandEffectsEngine(
     val birds: List<SkyBird> get() = _birds
 
     private var seedCounter: Int = 1
+    private var ambientBirdsEnabled: Boolean = false
+    private var sessionScheduled: Boolean = false
+
+    /** True when the current Island visit randomly rolled a calm, bird-free sky. */
+    var birdsSuppressedForSession: Boolean = false
+        private set
+
+    /** Countdown in seconds until the next randomized flock spawns (when not suppressed). */
+    var nextBirdSpawnDelaySec: Float = 0f
+        private set
 
     var ambientClockSec: Float = 0f
         private set
@@ -124,74 +194,141 @@ class IslandEffectsEngine(
 
     fun setAmbientBirdsEnabled(enabled: Boolean) {
         if (!enabled) {
+            ambientBirdsEnabled = false
+            sessionScheduled = false
+            birdsSuppressedForSession = false
+            nextBirdSpawnDelaySec = 0f
             _birds.clear()
             return
         }
-        if (_birds.isEmpty()) {
-            // Flock of sea birds circling and gliding directly above the island canopy & shoreline
+        ambientBirdsEnabled = true
+        if (!sessionScheduled) {
+            scheduleFreshBirdSession()
+        }
+    }
+
+    /**
+     * Called when the Island screen opens or resumes so each visit rolls a fresh randomized
+     * bird appearance schedule (spawn timing, left/right entry, flight path, or no-bird visit).
+     */
+    fun onIslandSessionOpened(
+        ambientEnabled: Boolean,
+        cameraAzimuthDeg: Float = DEFAULT_CAMERA_AZIMUTH_DEG
+    ) {
+        if (!ambientEnabled) {
+            setAmbientBirdsEnabled(false)
+            return
+        }
+        ambientBirdsEnabled = true
+        _birds.clear()
+        scheduleFreshBirdSession()
+        // If the randomized delay happened to roll immediate entry (0f), spawn using current camera heading
+        if (!birdsSuppressedForSession && nextBirdSpawnDelaySec <= 0f) {
+            spawnRandomFlock(cameraAzimuthDeg)
+        }
+    }
+
+    private fun scheduleFreshBirdSession() {
+        sessionScheduled = true
+        _birds.clear()
+        // Occasionally no birds appear at all during an Island screen visit
+        if (birdRandom.nextFloat() < NO_BIRDS_VISIT_PROBABILITY) {
+            birdsSuppressedForSession = true
+            nextBirdSpawnDelaySec = Float.POSITIVE_INFINITY
+            return
+        }
+        birdsSuppressedForSession = false
+        // Randomized initial spawn timing so birds do not robotically appear at the exact same instant
+        nextBirdSpawnDelaySec = if (birdRandom.nextFloat() < EARLY_SPAWN_PROBABILITY) {
+            randomRange(INITIAL_EARLY_DELAY_MIN_SEC, INITIAL_EARLY_DELAY_MAX_SEC)
+        } else {
+            randomRange(INITIAL_LATER_DELAY_MIN_SEC, INITIAL_LATER_DELAY_MAX_SEC)
+        }
+    }
+
+    private fun scheduleNextFlockInterval() {
+        // Randomized quiet interval between flights, with occasional longer peaceful gaps
+        val baseDelay = randomRange(BETWEEN_FLOCKS_MIN_SEC, BETWEEN_FLOCKS_MAX_SEC)
+        nextBirdSpawnDelaySec = if (birdRandom.nextFloat() < EXTRA_QUIET_GAP_PROBABILITY) {
+            baseDelay + randomRange(EXTRA_QUIET_GAP_MIN_SEC, EXTRA_QUIET_GAP_MAX_SEC)
+        } else {
+            baseDelay
+        }
+    }
+
+    private fun spawnRandomFlock(cameraAzimuthDeg: Float) {
+        val azRad = cameraAzimuthDeg * DEG_TO_RAD
+        // Screen-horizontal right axis and screen-depth axis in world XZ plane
+        val rightX = cos(azRad)
+        val rightZ = -sin(azRad)
+        val depthX = -sin(azRad)
+        val depthZ = -cos(azRad)
+
+        // Genuine 50/50 random entry direction (left edge vs right edge of current view)
+        val entryDirection = if (birdRandom.nextBoolean()) {
+            BirdEntryDirection.LEFT
+        } else {
+            BirdEntryDirection.RIGHT
+        }
+        val dirSign = if (entryDirection == BirdEntryDirection.LEFT) -1f else 1f
+
+        val flockSize = when (val roll = birdRandom.nextFloat()) {
+            in 0f..0.28f -> 1
+            in 0.28f..0.64f -> 2
+            in 0.64f..0.88f -> 3
+            else -> 4
+        }
+
+        val baseEntryLateral = dirSign * randomRange(10.6f, 12.6f)
+        val baseExitLateral = -dirSign * randomRange(10.6f, 12.6f)
+        val baseEntryDepth = randomRange(-4.2f, 4.2f)
+        val baseExitDepth = randomRange(-4.2f, 4.2f)
+        val baseCurveDepth = randomRange(-3.1f, 3.1f)
+        val baseWeaveDepth = randomRange(-0.85f, 0.85f)
+        val baseWeavePhase = randomRange(0f, TWO_PI)
+        val baseAltitude = randomRange(2.85f, 4.35f)
+        val baseSlope = randomRange(-0.55f, 0.55f)
+        val baseArcLift = randomRange(-0.22f, 0.62f)
+        val baseDurationSec = randomRange(11.5f, 18.5f)
+
+        for (i in 0 until flockSize) {
+            // Subtle formation stagger so birds in a flock glide naturally together without overlapping
+            val lateralStagger = dirSign * (i * randomRange(0.75f, 1.55f))
+            val entryLateral = baseEntryLateral + lateralStagger
+            val exitLateral = baseExitLateral + lateralStagger * 0.45f
+            val entryDepth = (baseEntryDepth + randomRange(-1.15f, 1.15f)).coerceIn(-5.2f, 5.2f)
+            val exitDepth = (baseExitDepth + randomRange(-1.15f, 1.15f)).coerceIn(-5.2f, 5.2f)
+
+            val startX = ISLAND_CENTER + rightX * entryLateral + depthX * entryDepth
+            val startZ = ISLAND_CENTER + rightZ * entryLateral + depthZ * entryDepth
+            val endX = ISLAND_CENTER + rightX * exitLateral + depthX * exitDepth
+            val endZ = ISLAND_CENTER + rightZ * exitLateral + depthZ * exitDepth
+
+            val curveDepth = baseCurveDepth + randomRange(-0.55f, 0.55f)
+            val weaveDepth = baseWeaveDepth + randomRange(-0.22f, 0.22f)
+            val durationSec = (baseDurationSec * randomRange(0.94f, 1.07f)).coerceIn(9.5f, 22.0f)
+
             _birds.add(
                 SkyBird(
-                    orbitCenterX = 8.0f,
-                    orbitCenterZ = 8.0f,
-                    orbitRadiusX = 3.2f,
-                    orbitRadiusZ = 2.6f,
-                    altitudeY = 3.3f,
-                    orbitAngleRad = 0.4f,
-                    angularSpeedRadPerSec = 0.34f,
-                    flapPhaseRad = 0f,
-                    wingSpanDp = 12.5f
-                )
-            )
-            _birds.add(
-                SkyBird(
-                    orbitCenterX = 7.6f,
-                    orbitCenterZ = 8.2f,
-                    orbitRadiusX = 3.6f,
-                    orbitRadiusZ = 2.9f,
-                    altitudeY = 3.55f,
-                    orbitAngleRad = 0.82f,
-                    angularSpeedRadPerSec = 0.34f,
-                    flapPhaseRad = 1.9f,
-                    wingSpanDp = 10.5f
-                )
-            )
-            _birds.add(
-                SkyBird(
-                    orbitCenterX = 8.2f,
-                    orbitCenterZ = 7.7f,
-                    orbitRadiusX = 4.6f,
-                    orbitRadiusZ = 4.0f,
-                    altitudeY = 4.1f,
-                    orbitAngleRad = 2.65f,
-                    angularSpeedRadPerSec = -0.26f,
-                    flapPhaseRad = 3.1f,
-                    wingSpanDp = 11.5f
-                )
-            )
-            _birds.add(
-                SkyBird(
-                    orbitCenterX = 7.9f,
-                    orbitCenterZ = 8.4f,
-                    orbitRadiusX = 5.1f,
-                    orbitRadiusZ = 4.3f,
-                    altitudeY = 4.35f,
-                    orbitAngleRad = 3.05f,
-                    angularSpeedRadPerSec = -0.26f,
-                    flapPhaseRad = 4.6f,
-                    wingSpanDp = 9.8f
-                )
-            )
-            _birds.add(
-                SkyBird(
-                    orbitCenterX = 8.0f,
-                    orbitCenterZ = 8.0f,
-                    orbitRadiusX = 2.3f,
-                    orbitRadiusZ = 2.1f,
-                    altitudeY = 2.9f,
-                    orbitAngleRad = 4.9f,
-                    angularSpeedRadPerSec = 0.40f,
-                    flapPhaseRad = 2.3f,
-                    wingSpanDp = 10.8f
+                    entryDirection = entryDirection,
+                    startX = startX,
+                    startZ = startZ,
+                    endX = endX,
+                    endZ = endZ,
+                    curveOffsetX = depthX * curveDepth,
+                    curveOffsetZ = depthZ * curveDepth,
+                    weaveAmpX = depthX * weaveDepth,
+                    weaveAmpZ = depthZ * weaveDepth,
+                    weavePhaseRad = (baseWeavePhase + randomRange(-0.4f, 0.4f) + TWO_PI) % TWO_PI,
+                    baseAltitudeY = (baseAltitude + randomRange(-0.35f, 0.35f)).coerceIn(2.55f, 4.75f),
+                    altitudeSlopeY = baseSlope + randomRange(-0.15f, 0.15f),
+                    arcLiftY = baseArcLift + randomRange(-0.12f, 0.12f),
+                    flightProgress = 0f,
+                    progressSpeedPerSec = 1f / durationSec,
+                    flapPhaseRad = randomRange(0f, EIGHT_PI),
+                    flapSpeedRadPerSec = BIRD_FLAP_SPEED_RAD_PER_SEC * randomRange(0.88f, 1.14f),
+                    wingSpanDp = randomRange(9.4f, 12.8f),
+                    bobAmplitude = randomRange(0.16f, 0.25f)
                 )
             )
         }
@@ -207,7 +344,7 @@ class IslandEffectsEngine(
         screenOn: Boolean
     ): Boolean {
         if (!isVisibleAndResumed || !screenOn) return false
-        return hasActiveTransientEffects || (ambientEnabled && _birds.isNotEmpty())
+        return hasActiveTransientEffects || (ambientEnabled && ambientBirdsEnabled)
     }
 
     /**
@@ -373,9 +510,13 @@ class IslandEffectsEngine(
     }
 
     /**
-     * Advances particles, 2D coin gravity & bounce collision, and ambient sky birds by [dtSec].
+     * Advances particles, 2D coin gravity & bounce collision, and randomized ambient sky birds by [dtSec].
      */
-    fun step(dtSec: Float, ambientEnabled: Boolean) {
+    fun step(
+        dtSec: Float,
+        ambientEnabled: Boolean,
+        cameraAzimuthDeg: Float = DEFAULT_CAMERA_AZIMUTH_DEG
+    ) {
         if (!dtSec.isFinite() || dtSec <= 0f) return
         val dt = dtSec.coerceAtMost(MAX_STEP_DT_SEC)
 
@@ -435,21 +576,48 @@ class IslandEffectsEngine(
             }
         }
 
-        // 3. Advance ambient sky clock & 3D island-orbiting soaring birds
+        // 3. Advance ambient sky clock & randomized 3D cross-island soaring birds
         if (ambientEnabled) {
             ambientClockSec += dt
-            for (i in 0 until _birds.size) {
-                val bird = _birds[i]
-                var nextAngle = (bird.orbitAngleRad + bird.angularSpeedRadPerSec * dt) % TWO_PI
-                if (nextAngle < 0f) nextAngle += TWO_PI
-                bird.orbitAngleRad = nextAngle
-
-                // Wrap flapPhaseRad modulo 8*PI so sin(flapPhaseRad), sin(flapPhaseRad * 0.5),
-                // and sin(2*angle + flapPhaseRad * 0.25) are all C-infinity continuous across wraparound.
-                var nextFlap = (bird.flapPhaseRad + dt * BIRD_FLAP_SPEED_RAD_PER_SEC) % EIGHT_PI
-                if (nextFlap < 0f) nextFlap += EIGHT_PI
-                bird.flapPhaseRad = nextFlap
+            if (!ambientBirdsEnabled) {
+                setAmbientBirdsEnabled(true)
             }
+            if (!birdsSuppressedForSession) {
+                if (_birds.isEmpty()) {
+                    nextBirdSpawnDelaySec -= dt
+                    if (nextBirdSpawnDelaySec <= 0f) {
+                        val overshoot = (-nextBirdSpawnDelaySec).coerceIn(0f, dt)
+                        spawnRandomFlock(cameraAzimuthDeg)
+                        if (overshoot > 0f) {
+                            advanceActiveBirds(overshoot)
+                        }
+                    }
+                } else {
+                    advanceActiveBirds(dt)
+                    if (_birds.isEmpty()) {
+                        scheduleNextFlockInterval()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun advanceActiveBirds(dt: Float) {
+        var i = _birds.size - 1
+        while (i >= 0) {
+            val bird = _birds[i]
+            bird.flightProgress += bird.progressSpeedPerSec * dt
+            if (bird.isFinished) {
+                _birds.removeAt(i)
+                i--
+                continue
+            }
+            // Wrap flapPhaseRad modulo 8*PI so sin(flapPhaseRad), sin(flapPhaseRad * 0.5),
+            // and sin(4*PI*t + flapPhaseRad * 0.25) are all C-infinity continuous across wraparound.
+            var nextFlap = (bird.flapPhaseRad + dt * bird.flapSpeedRadPerSec) % EIGHT_PI
+            if (nextFlap < 0f) nextFlap += EIGHT_PI
+            bird.flapPhaseRad = nextFlap
+            i--
         }
     }
 
@@ -467,6 +635,9 @@ class IslandEffectsEngine(
         }
     }
 
+    private fun randomRange(minVal: Float, maxVal: Float): Float =
+        minVal + birdRandom.nextFloat() * (maxVal - minVal)
+
     private fun nextRand(): Float {
         seedCounter = (seedCounter * 1664525 + 1013904223)
         return ((seedCounter ushr 8) and 0xFFFF) / 65535f
@@ -480,6 +651,22 @@ class IslandEffectsEngine(
         const val MAX_COIN_BOUNCES = 3
         const val MAX_STEP_DT_SEC = 0.05f
         const val BIRD_FLAP_SPEED_RAD_PER_SEC = 6.8f
+
+        const val DEFAULT_CAMERA_AZIMUTH_DEG = 45f
+        const val NO_BIRDS_VISIT_PROBABILITY = 0.28f
+        private const val EARLY_SPAWN_PROBABILITY = 0.30f
+        private const val INITIAL_EARLY_DELAY_MIN_SEC = 0.6f
+        private const val INITIAL_EARLY_DELAY_MAX_SEC = 2.4f
+        private const val INITIAL_LATER_DELAY_MIN_SEC = 2.6f
+        private const val INITIAL_LATER_DELAY_MAX_SEC = 11.5f
+        private const val BETWEEN_FLOCKS_MIN_SEC = 6.5f
+        private const val BETWEEN_FLOCKS_MAX_SEC = 20.0f
+        private const val EXTRA_QUIET_GAP_PROBABILITY = 0.25f
+        private const val EXTRA_QUIET_GAP_MIN_SEC = 7.0f
+        private const val EXTRA_QUIET_GAP_MAX_SEC = 16.0f
+
+        private const val ISLAND_CENTER = 8.0f
+        private const val DEG_TO_RAD = (PI / 180.0).toFloat()
         private const val TWO_PI = (2.0 * PI).toFloat()
         private const val EIGHT_PI = (8.0 * PI).toFloat()
         private const val MAX_PARTICLES = 120

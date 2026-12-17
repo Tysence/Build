@@ -1894,9 +1894,9 @@ class ExampleUnitTest {
         assertEquals(330_000L, res.allAppsTotalMillis)
         assertEquals(3, res.countedTotalMinutes) // 150s = 2.5m -> rounds once to 3m
 
-        // SYSTEM_DAILY is valid ONLY when dayStartHour == 0 (Midnight); falls back to EVENTS otherwise
+        // Active screen-time calculations always resolve to EVENTS (queryUsageStats is diagnostic-only)
         assertEquals(
-            com.example.data.usage.ScreenTimeSource.SYSTEM_DAILY,
+            com.example.data.usage.ScreenTimeSource.EVENTS,
             com.example.data.usage.ScreenTimeCalculator.effectiveSource(
                 com.example.data.usage.ScreenTimeSource.SYSTEM_DAILY,
                 dayStartHour = 0

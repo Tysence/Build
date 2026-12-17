@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -69,6 +71,7 @@ private val AppStyleDisplayOrder = listOf(
 @Composable
 fun AppStyleSubpage(
     selectedStyle: DesignStyle,
+    isLockedToMinimal: Boolean = false,
     onSelectStyle: (DesignStyle) -> Unit,
     onBack: () -> Unit
 ) {
@@ -76,6 +79,7 @@ fun AppStyleSubpage(
 
     val tokens = LocalIsleDesign.current
     val cs = MaterialTheme.colorScheme
+    val effectiveSelectedStyle = if (isLockedToMinimal) DesignStyle.MINIMAL else selectedStyle
 
     Box(
         modifier = Modifier
@@ -97,6 +101,47 @@ fun AppStyleSubpage(
                 onBack = onBack
             )
 
+            if (isLockedToMinimal) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = cs.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("app_style_obsession_lock_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = stringResource(R.string.app_style_obsession_locked_banner_title),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = cs.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.app_style_obsession_locked_banner_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(22.dp))
 
             // 1. 3-column Interactive Phone Preview Strip
@@ -105,11 +150,13 @@ fun AppStyleSubpage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 AppStyleDisplayOrder.forEach { style ->
-                    val isSelected = selectedStyle == style
+                    val isSelected = effectiveSelectedStyle == style
+                    val lockedOut = isLockedToMinimal && style != DesignStyle.MINIMAL
                     AppStylePhonePreviewColumn(
                         style = style,
                         selected = isSelected,
-                        onClick = { onSelectStyle(style) },
+                        lockedOut = lockedOut,
+                        onClick = { if (!lockedOut) onSelectStyle(style) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -123,11 +170,13 @@ fun AppStyleSubpage(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 AppStyleDisplayOrder.forEach { style ->
-                    val isSelected = selectedStyle == style
+                    val isSelected = effectiveSelectedStyle == style
+                    val lockedOut = isLockedToMinimal && style != DesignStyle.MINIMAL
                     AppStyleDetailCard(
                         style = style,
                         selected = isSelected,
-                        onClick = { onSelectStyle(style) }
+                        lockedOut = lockedOut,
+                        onClick = { if (!lockedOut) onSelectStyle(style) }
                     )
                 }
             }
@@ -141,6 +190,7 @@ fun AppStyleSubpage(
 private fun AppStylePhonePreviewColumn(
     style: DesignStyle,
     selected: Boolean,
+    lockedOut: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -169,9 +219,10 @@ private fun AppStylePhonePreviewColumn(
 
     Column(
         modifier = modifier
+            .alpha(if (lockedOut) 0.42f else 1f)
             .premiumSelectionScale(selected, selectedScale = 1.025f)
             .clip(RoundedCornerShape(22.dp))
-            .premiumClickable(pressedScale = 0.94f, onClick = onClick)
+            .then(if (!lockedOut) Modifier.premiumClickable(pressedScale = 0.94f, onClick = onClick) else Modifier)
             .testTag("style_preview_${style.name.lowercase()}"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -581,6 +632,7 @@ private fun ExpressMiniMockup(accent: Color, isDark: Boolean) {
 private fun AppStyleDetailCard(
     style: DesignStyle,
     selected: Boolean,
+    lockedOut: Boolean = false,
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -613,8 +665,9 @@ private fun AppStyleDetailCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (lockedOut) 0.46f else 1f)
             .clip(shape)
-            .premiumClickable(pressedScale = 0.975f, onClick = onClick)
+            .then(if (!lockedOut) Modifier.premiumClickable(pressedScale = 0.975f, onClick = onClick) else Modifier)
             .testTag("style_option_${style.name.lowercase()}"),
         shape = shape,
         color = containerColor,
@@ -641,24 +694,49 @@ private fun AppStyleDetailCard(
                     color = titleColor
                 )
 
-                AnimatedVisibility(
-                    visible = selected,
-                    enter = scaleIn(animationSpec = if (tokens.reduceMotion) snap() else PremiumMotion.BouncyPopSpring) + fadeIn(),
-                    exit = scaleOut() + fadeOut()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(cs.primary),
-                        contentAlignment = Alignment.Center
+                if (lockedOut) {
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.surfaceContainerHigh
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = cs.onPrimary,
-                            modifier = Modifier.size(15.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = cs.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.app_style_locked_badge),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    AnimatedVisibility(
+                        visible = selected,
+                        enter = scaleIn(animationSpec = if (tokens.reduceMotion) snap() else PremiumMotion.BouncyPopSpring) + fadeIn(),
+                        exit = scaleOut() + fadeOut()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(cs.primary),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = cs.onPrimary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }

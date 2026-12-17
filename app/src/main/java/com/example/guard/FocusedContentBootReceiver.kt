@@ -3,16 +3,18 @@ package com.example.guard
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.example.data.usage.MidnightScheduler
 import com.example.domain.IsleRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Restores and reconciles persisted Focused Content restrictions after device reboot or
- * application update. Android automatically rebinds enabled [GuardAccessibilityService]s
- * after unlock; this receiver ensures persisted state is hydrated and synced immediately
- * if the service is already connected, without creating any polling loop.
+ * Restores and reconciles persisted Focused Content, Discipline Mode, and Obsession Mode
+ * restrictions after device reboot or application update. Android automatically rebinds enabled
+ * [GuardAccessibilityService]s after unlock; this receiver ensures persisted state (including
+ * system grayscale verification and daily rollover schedule) is revalidated immediately without
+ * silently bypassing active restrictions or creating any polling loop.
  */
 class FocusedContentBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -27,12 +29,25 @@ class FocusedContentBootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repo = IsleRepository.getInstance(appContext)
+                repo.revalidateDisciplineAndObsession()
+                repo.resetFocusedTimersForNewDayIfDue(notifyService = false)
+                repo.pauseAllRunningFocusedTimers(notifyService = false)
+                repo.expireElapsedFocusedTimers(notifyService = false)
                 val prefs = repo.preferences.getSnapshot()
-                if (prefs.focusedContentSettings.hasAnyCategoryEnabled) {
+                MidnightScheduler.scheduleNextRollover(
+                    context = appContext,
+                    dayStartHour = prefs.dayStartHour,
+                    vacationLockedUntilWallMs = prefs.vacationLockedUntil
+                )
+                MidnightScheduler.scheduleNextFocusedMidnightReset(
+                    context = appContext,
+                    focusedSettings = prefs.focusedContentSettings
+                )
+                if (prefs.focusedContentSettings.hasAnyCategoryEnabled || prefs.disciplineModeEnabled) {
                     GuardAccessibilityService.requestFocusedContentSync()
                 }
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }

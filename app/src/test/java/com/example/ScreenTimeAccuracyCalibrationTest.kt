@@ -51,10 +51,10 @@ class ScreenTimeAccuracyCalibrationTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `default configured source prioritizes Android SYSTEM_DAILY for midnight days and EVENTS for custom day start`() {
-        assertEquals(ScreenTimeSource.SYSTEM_DAILY, ScreenTimeConfig.SOURCE)
+    fun `default configured source prioritizes Android EVENTS for both midnight and custom day start`() {
+        assertEquals(ScreenTimeSource.EVENTS, ScreenTimeConfig.SOURCE)
         assertEquals(
-            ScreenTimeSource.SYSTEM_DAILY,
+            ScreenTimeSource.EVENTS,
             ScreenTimeCalculator.effectiveSource(ScreenTimeConfig.SOURCE, dayStartHour = 0)
         )
         assertEquals(

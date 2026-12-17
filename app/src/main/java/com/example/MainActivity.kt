@@ -25,6 +25,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import android.net.Uri
 import com.example.data.backup.OpenBackupDocumentContract
 import com.example.data.local.NotePhotoStorage
+import com.example.guard.GuardAccessibilityService
 import com.example.security.BiometricAuthHelper
 import com.example.security.PendingAuthPurpose
 import com.example.ui.ExternalPickerRequest
@@ -255,6 +256,9 @@ class MainActivity : FragmentActivity() {
                 onOpenAccessibilitySettings = {
                     runCatching { startActivity(viewModel.getAccessibilitySettingsIntent()) }
                 },
+                onOpenColorCorrectionSettings = {
+                    runCatching { startActivity(viewModel.getColorCorrectionSettingsIntent()) }
+                },
                 onRequestUnlock = {
                     launchBiometricPrompt(
                         purpose = PendingAuthPurpose.UNLOCK_APP,
@@ -349,6 +353,26 @@ class MainActivity : FragmentActivity() {
     override fun onPause() {
         viewModel.onAppPaused()
         super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus &&
+            viewModel.isFocusSessionActiveNow() &&
+            !viewModel.appLockState.value.isPromptInFlight
+        ) {
+            // Immediately scan interactive windows in case Smart Sidebar or a floating/small
+            // window opened on top of Build during an active Focus Session.
+            GuardAccessibilityService.requestFocusWindowCheck()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode)
+        if (isInMultiWindowMode && viewModel.isFocusSessionActiveNow()) {
+            GuardAccessibilityService.requestFocusWindowCheck()
+        }
     }
 
     override fun onStop() {

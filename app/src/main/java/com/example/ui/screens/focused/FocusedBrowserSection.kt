@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.FocusedWebsiteEntity
 import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentCategory
 import com.example.domain.focused.WebsiteListType
 import com.example.domain.focused.WebsiteValidationError
 import com.example.domain.focused.WebsiteValidationResult
@@ -70,9 +71,11 @@ import com.example.ui.theme.LocalIsleDesign
 @Composable
 fun FocusedBrowserSection(
     state: FocusedContentUiState,
+    nowWallMs: Long,
     onBack: () -> Unit,
     onRequestEnableAccessibility: () -> Unit,
     onToggleBrowserEnabled: (Boolean) -> Unit,
+    onSetBrowserTimerMinutes: (Int) -> Unit,
     onSelectBrowserMode: (BrowserFilterMode) -> Unit,
     onAddWebsite: (String, WebsiteListType, (WebsiteValidationResult) -> Unit) -> Unit,
     onUpdateWebsite: (Long, String, WebsiteListType, (WebsiteValidationResult) -> Unit) -> Unit,
@@ -141,6 +144,21 @@ fun FocusedBrowserSection(
                 Spacer(modifier = Modifier.height(10.dp))
                 FocusedStatusBadge(status = state.browserStatus)
             }
+        }
+
+        item(key = "browser_timer") {
+            FocusedCategoryTimerCard(
+                category = FocusedContentCategory.BROWSER,
+                enabled = state.settings.browserEnabled,
+                timerMinutes = state.settings.browserTimerMinutes,
+                endAtMs = state.settings.browserEndAtMs,
+                nowWallMs = nowWallMs,
+                onSelectTimerMinutes = onSetBrowserTimerMinutes,
+                timerExhausted = state.settings.browserTimerExhausted,
+                remainingMs = state.settings.browserRemainingMs,
+                timerDateIso = state.settings.browserTimerDateIso,
+                modifier = Modifier.widthIn(max = 640.dp)
+            )
         }
 
         item(key = "browser_mode") {

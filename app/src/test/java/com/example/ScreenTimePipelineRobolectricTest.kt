@@ -112,24 +112,25 @@ class ScreenTimePipelineRobolectricTest {
     }
 
     @Test
-    fun `UsageTracker prioritizes INTERVAL_DAILY and deduplicates overlapping OS buckets`() {
+    fun `UsageTracker computes daily usage strictly from UsageEvents and ignores INTERVAL_DAILY buckets`() {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val shadowUsm = Shadows.shadowOf(usm)
         val day = IsleDate(2026, 6, 10)
         val (dayStart, _) = day.dayWindowMillis(0, TimeZone.getTimeZone("UTC"))
 
-        val stats = listOf(
-            // Overlapping buckets for same package -> must NOT sum to 90m; authoritative max is 55m
-            buildUsageStats("com.video.app", dayStart, dayStart + 10 * 3_600_000L, dayStart + 9 * 3_600_000L, 35 * 60_000L),
-            buildUsageStats("com.video.app", dayStart, dayStart + 18 * 3_600_000L, dayStart + 17 * 3_600_000L, 55 * 60_000L),
-            // User-excluded package -> must be omitted from counted total
-            buildUsageStats("com.maps.nav", dayStart, dayStart + 12 * 3_600_000L, dayStart + 11 * 3_600_000L, 40 * 60_000L),
-            // SystemUI -> always excluded
-            buildUsageStats("com.android.systemui", dayStart, dayStart + 12 * 3_600_000L, dayStart + 11 * 3_600_000L, 10 * 60_000L)
+        // Even if INTERVAL_DAILY buckets exist with drifted totals, queryEvents() is the sole source of truth.
+        shadowUsm.addUsageStats(
+            UsageStatsManager.INTERVAL_DAILY,
+            buildUsageStats("com.video.app", dayStart, dayStart + 18 * 3_600_000L, dayStart + 17 * 3_600_000L, 95 * 60_000L)
         )
-        for (stat in stats) {
-            shadowUsm.addUsageStats(UsageStatsManager.INTERVAL_DAILY, stat)
-        }
+        shadowUsm.addEvent("com.video.app", dayStart + 3_600_000L, UsageEvents.Event.ACTIVITY_RESUMED)
+        shadowUsm.addEvent("com.video.app", dayStart + 3_600_000L + 55 * 60_000L, UsageEvents.Event.ACTIVITY_PAUSED)
+        // User-excluded package -> omitted from counted total
+        shadowUsm.addEvent("com.maps.nav", dayStart + 7_200_000L, UsageEvents.Event.ACTIVITY_RESUMED)
+        shadowUsm.addEvent("com.maps.nav", dayStart + 7_200_000L + 40 * 60_000L, UsageEvents.Event.ACTIVITY_PAUSED)
+        // SystemUI -> always excluded
+        shadowUsm.addEvent("com.android.systemui", dayStart + 10_800_000L, UsageEvents.Event.ACTIVITY_RESUMED)
+        shadowUsm.addEvent("com.android.systemui", dayStart + 10_800_000L + 10 * 60_000L, UsageEvents.Event.ACTIVITY_PAUSED)
 
         val tracker = UsageTracker(context)
         val snapshot = tracker.readRealUsageForDate(
@@ -139,22 +140,21 @@ class ScreenTimePipelineRobolectricTest {
             forceRefresh = true
         )
 
-        assertEquals(MeasurementSource.SYSTEM_DAILY, snapshot.measurementSource)
+        assertEquals(MeasurementSource.EVENTS, snapshot.measurementSource)
         assertTrue(snapshot.hasOsSignal)
         assertEquals(55 * 60_000L, snapshot.totalCountedMillis)
         assertEquals(55, snapshot.totalCountedMinutes)
-        assertEquals(dayStart + 17 * 3_600_000L, snapshot.lastTimeUsedWallByPackage["com.video.app"])
         assertFalse("com.android.systemui" in snapshot.durationMillisByPackage)
     }
 
     @Test
-    fun `UsageTracker falls back cleanly to EVENTS_FALLBACK when INTERVAL_DAILY has not flushed yet`() {
+    fun `UsageTracker measures post-midnight UsageEvents cleanly without touching INTERVAL_DAILY`() {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val shadowUsm = Shadows.shadowOf(usm)
         val day = IsleDate(2026, 6, 11)
         val (dayStart, _) = day.dayWindowMillis(0, TimeZone.getTimeZone("UTC"))
 
-        // No INTERVAL_DAILY buckets added, only UsageEvents right after midnight
+        // Only UsageEvents right after midnight
         shadowUsm.addEvent("com.chat.app", dayStart + 60_000L, UsageEvents.Event.ACTIVITY_RESUMED)
         shadowUsm.addEvent("com.chat.app", dayStart + 7 * 60_000L, UsageEvents.Event.ACTIVITY_PAUSED)
 
@@ -166,7 +166,7 @@ class ScreenTimePipelineRobolectricTest {
             forceRefresh = true
         )
 
-        assertEquals(MeasurementSource.EVENTS_FALLBACK, snapshot.measurementSource)
+        assertEquals(MeasurementSource.EVENTS, snapshot.measurementSource)
         assertTrue(snapshot.hasOsSignal)
         assertEquals(6 * 60_000L, snapshot.totalCountedMillis)
         assertEquals(6, snapshot.totalCountedMinutes)

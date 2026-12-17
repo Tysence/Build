@@ -1,7 +1,11 @@
 package com.example.ui.screens.focused
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,14 +55,19 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentCategory
 import com.example.domain.focused.FocusedContentStatus
 import com.example.domain.focused.WebsiteListType
 import com.example.domain.focused.WebsiteValidationResult
 import com.example.domain.focused.YouTubeValidationResult
 import com.example.ui.FocusedContentUiState
+import kotlinx.coroutines.delay
 import com.example.ui.components.ExpressCookieSwitch
 import com.example.ui.components.SettingsSectionLabel
 import com.example.ui.components.SettingsSubpageHeader
+import com.example.ui.components.motionButtonPress
+import com.example.ui.components.motionStaggeredEntrance
+import com.example.ui.components.premiumHorizontalSlideTransform
 import com.example.ui.theme.DesignStyle
 import com.example.ui.theme.IsleCard
 import com.example.ui.theme.LocalIsleDesign
@@ -76,6 +86,7 @@ fun FocusedContentScreen(
     onRefreshEnvironment: () -> Unit,
     onMarkAccessibilityExplained: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onSetCategoryTimer: (FocusedContentCategory, Int) -> Unit,
     onToggleYoutubeEnabled: (Boolean) -> Unit,
     onToggleYoutubeBlockShorts: (Boolean) -> Unit,
     onToggleYoutubeApprovedOnly: (Boolean) -> Unit,
@@ -93,6 +104,31 @@ fun FocusedContentScreen(
 ) {
     var activeSubpage by rememberSaveable { mutableStateOf(FocusedContentSubpage.OVERVIEW) }
     var showAccessibilityExplanation by remember { mutableStateOf(false) }
+    var nowWallMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(
+        state.settings.youtubeEnabled,
+        state.settings.youtubeEndAtMs,
+        state.settings.youtubeRemainingMs,
+        state.settings.youtubeTimerExhausted,
+        state.settings.youtubeTimerDateIso,
+        state.settings.socialEnabled,
+        state.settings.socialEndAtMs,
+        state.settings.socialRemainingMs,
+        state.settings.socialTimerExhausted,
+        state.settings.socialTimerDateIso,
+        state.settings.browserEnabled,
+        state.settings.browserEndAtMs,
+        state.settings.browserRemainingMs,
+        state.settings.browserTimerExhausted,
+        state.settings.browserTimerDateIso
+    ) {
+        nowWallMs = System.currentTimeMillis()
+        while (state.settings.hasAnyActiveTimerAt(nowWallMs)) {
+            delay(1_000L)
+            nowWallMs = System.currentTimeMillis()
+        }
+    }
 
     LaunchedEffect(Unit) {
         onRefreshEnvironment()
@@ -102,6 +138,7 @@ fun FocusedContentScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                nowWallMs = System.currentTimeMillis()
                 onRefreshEnvironment()
             }
         }
@@ -117,54 +154,77 @@ fun FocusedContentScreen(
         }
     }
 
-    when (activeSubpage) {
-        FocusedContentSubpage.OVERVIEW -> {
-            FocusedContentOverview(
-                state = state,
-                onBack = onBack,
-                onRequestEnableAccessibility = requestEnableAccessibility,
-                onOpenYoutube = { activeSubpage = FocusedContentSubpage.YOUTUBE },
-                onOpenSocial = { activeSubpage = FocusedContentSubpage.SOCIAL },
-                onOpenBrowser = { activeSubpage = FocusedContentSubpage.BROWSER },
-                onToggleYoutubeEnabled = onToggleYoutubeEnabled,
-                onToggleSocialEnabled = onToggleSocialEnabled,
-                onToggleBrowserEnabled = onToggleBrowserEnabled
+    val tokens = LocalIsleDesign.current
+
+    AnimatedContent(
+        targetState = activeSubpage,
+        transitionSpec = {
+            val forward = targetState != FocusedContentSubpage.OVERVIEW
+            premiumHorizontalSlideTransform(
+                forward = forward,
+                reduceMotion = tokens.motion.reduceMotion,
+                motion = tokens.motion
             )
-        }
-        FocusedContentSubpage.YOUTUBE -> {
-            FocusedYouTubeSection(
-                state = state,
-                onBack = { activeSubpage = FocusedContentSubpage.OVERVIEW },
-                onRequestEnableAccessibility = requestEnableAccessibility,
-                onToggleYoutubeEnabled = onToggleYoutubeEnabled,
-                onToggleBlockShorts = onToggleYoutubeBlockShorts,
-                onToggleApprovedOnly = onToggleYoutubeApprovedOnly,
-                onAddChannel = onAddYoutubeChannel,
-                onRemoveChannel = onRemoveYoutubeChannel
-            )
-        }
-        FocusedContentSubpage.SOCIAL -> {
-            FocusedSocialSection(
-                state = state,
-                onBack = { activeSubpage = FocusedContentSubpage.OVERVIEW },
-                onRequestEnableAccessibility = requestEnableAccessibility,
-                onToggleSocialEnabled = onToggleSocialEnabled,
-                onToggleInstagramReels = onToggleInstagramReels,
-                onToggleFacebookReels = onToggleFacebookReels,
-                onToggleSnapchatSpotlight = onToggleSnapchatSpotlight
-            )
-        }
-        FocusedContentSubpage.BROWSER -> {
-            FocusedBrowserSection(
-                state = state,
-                onBack = { activeSubpage = FocusedContentSubpage.OVERVIEW },
-                onRequestEnableAccessibility = requestEnableAccessibility,
-                onToggleBrowserEnabled = onToggleBrowserEnabled,
-                onSelectBrowserMode = onSelectBrowserMode,
-                onAddWebsite = onAddWebsite,
-                onUpdateWebsite = onUpdateWebsite,
-                onRemoveWebsite = onRemoveWebsite
-            )
+        },
+        label = "focused_content_subpage",
+        modifier = Modifier.fillMaxSize()
+    ) { subpage ->
+        when (subpage) {
+            FocusedContentSubpage.OVERVIEW -> {
+                FocusedContentOverview(
+                    state = state,
+                    nowWallMs = nowWallMs,
+                    onBack = onBack,
+                    onRequestEnableAccessibility = requestEnableAccessibility,
+                    onOpenYoutube = { activeSubpage = FocusedContentSubpage.YOUTUBE },
+                    onOpenSocial = { activeSubpage = FocusedContentSubpage.SOCIAL },
+                    onOpenBrowser = { activeSubpage = FocusedContentSubpage.BROWSER },
+                    onToggleYoutubeEnabled = onToggleYoutubeEnabled,
+                    onToggleSocialEnabled = onToggleSocialEnabled,
+                    onToggleBrowserEnabled = onToggleBrowserEnabled
+                )
+            }
+            FocusedContentSubpage.YOUTUBE -> {
+                FocusedYouTubeSection(
+                    state = state,
+                    nowWallMs = nowWallMs,
+                    onBack = { activeSubpage = FocusedContentSubpage.OVERVIEW },
+                    onRequestEnableAccessibility = requestEnableAccessibility,
+                    onToggleYoutubeEnabled = onToggleYoutubeEnabled,
+                    onSetYoutubeTimerMinutes = { mins -> onSetCategoryTimer(FocusedContentCategory.YOUTUBE, mins) },
+                    onToggleBlockShorts = onToggleYoutubeBlockShorts,
+                    onToggleApprovedOnly = onToggleYoutubeApprovedOnly,
+                    onAddChannel = onAddYoutubeChannel,
+                    onRemoveChannel = onRemoveYoutubeChannel
+                )
+            }
+            FocusedContentSubpage.SOCIAL -> {
+                FocusedSocialSection(
+                    state = state,
+                    nowWallMs = nowWallMs,
+                    onBack = { activeSubpage = FocusedContentSubpage.OVERVIEW },
+                    onRequestEnableAccessibility = requestEnableAccessibility,
+                    onToggleSocialEnabled = onToggleSocialEnabled,
+                    onSetSocialTimerMinutes = { mins -> onSetCategoryTimer(FocusedContentCategory.SOCIAL, mins) },
+                    onToggleInstagramReels = onToggleInstagramReels,
+                    onToggleFacebookReels = onToggleFacebookReels,
+                    onToggleSnapchatSpotlight = onToggleSnapchatSpotlight
+                )
+            }
+            FocusedContentSubpage.BROWSER -> {
+                FocusedBrowserSection(
+                    state = state,
+                    nowWallMs = nowWallMs,
+                    onBack = { activeSubpage = FocusedContentSubpage.OVERVIEW },
+                    onRequestEnableAccessibility = requestEnableAccessibility,
+                    onToggleBrowserEnabled = onToggleBrowserEnabled,
+                    onSetBrowserTimerMinutes = { mins -> onSetCategoryTimer(FocusedContentCategory.BROWSER, mins) },
+                    onSelectBrowserMode = onSelectBrowserMode,
+                    onAddWebsite = onAddWebsite,
+                    onUpdateWebsite = onUpdateWebsite,
+                    onRemoveWebsite = onRemoveWebsite
+                )
+            }
         }
     }
 
@@ -183,6 +243,7 @@ fun FocusedContentScreen(
 @Composable
 private fun FocusedContentOverview(
     state: FocusedContentUiState,
+    nowWallMs: Long,
     onBack: () -> Unit,
     onRequestEnableAccessibility: () -> Unit,
     onOpenYoutube: () -> Unit,
@@ -194,6 +255,10 @@ private fun FocusedContentOverview(
 ) {
     val cs = MaterialTheme.colorScheme
     val tokens = LocalIsleDesign.current
+    var screenEntered by remember { mutableStateOf(tokens.motion.reduceMotion) }
+    LaunchedEffect(Unit) {
+        screenEntered = true
+    }
 
     val overallDesc = when (state.overallStatus) {
         FocusedContentStatus.ACTIVE -> stringResource(R.string.focused_overview_status_active_desc)
@@ -249,21 +314,6 @@ private fun FocusedContentOverview(
                     subtitle = stringResource(R.string.focused_content_subtitle),
                     onBack = onBack
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = cs.tertiaryContainer,
-                    tonalElevation = 0.dp,
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .testTag("focused_content_beta_badge")
-                ) {
-                    Text(
-                        text = stringResource(R.string.focused_content_beta_badge),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = cs.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
             }
         }
 
@@ -272,6 +322,8 @@ private fun FocusedContentOverview(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
+                    .motionStaggeredEntrance(index = 0, visible = screenEntered)
+                    .animateContentSize(animationSpec = tokens.motion.spatialSizeSpring)
                     .testTag("focused_overall_status_card")
             ) {
                 Column(
@@ -326,7 +378,9 @@ private fun FocusedContentOverview(
             FocusedPermissionStatusCard(
                 environment = state.environment,
                 onRequestEnableAccessibility = onRequestEnableAccessibility,
-                modifier = Modifier.widthIn(max = 640.dp)
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .motionStaggeredEntrance(index = 1, visible = screenEntered)
             )
         }
 
@@ -336,16 +390,24 @@ private fun FocusedContentOverview(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
+                    .motionStaggeredEntrance(index = 2, visible = screenEntered)
             )
         }
 
         item(key = "fc_cat_youtube") {
             FocusedCategoryCard(
+                category = FocusedContentCategory.YOUTUBE,
                 icon = Icons.Rounded.SmartDisplay,
                 title = stringResource(R.string.focused_youtube_title),
                 summary = ytSummary,
                 status = state.youtubeStatus,
                 enabled = state.settings.youtubeEnabled,
+                timerMinutes = state.settings.youtubeTimerMinutes,
+                endAtMs = state.settings.youtubeEndAtMs,
+                remainingMs = state.settings.youtubeRemainingMs,
+                timerExhausted = state.settings.youtubeTimerExhausted,
+                timerDateIso = state.settings.youtubeTimerDateIso,
+                nowWallMs = nowWallMs,
                 onToggle = onToggleYoutubeEnabled,
                 onOpenDetail = onOpenYoutube,
                 cardTestTag = "focused_category_youtube_card",
@@ -353,16 +415,24 @@ private fun FocusedContentOverview(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
+                    .motionStaggeredEntrance(index = 2, visible = screenEntered)
             )
         }
 
         item(key = "fc_cat_social") {
             FocusedCategoryCard(
+                category = FocusedContentCategory.SOCIAL,
                 icon = Icons.Rounded.VideoLibrary,
                 title = stringResource(R.string.focused_social_title),
                 summary = socialSummary,
                 status = state.socialStatus,
                 enabled = state.settings.socialEnabled,
+                timerMinutes = state.settings.socialTimerMinutes,
+                endAtMs = state.settings.socialEndAtMs,
+                remainingMs = state.settings.socialRemainingMs,
+                timerExhausted = state.settings.socialTimerExhausted,
+                timerDateIso = state.settings.socialTimerDateIso,
+                nowWallMs = nowWallMs,
                 onToggle = onToggleSocialEnabled,
                 onOpenDetail = onOpenSocial,
                 cardTestTag = "focused_category_social_card",
@@ -370,16 +440,24 @@ private fun FocusedContentOverview(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
+                    .motionStaggeredEntrance(index = 3, visible = screenEntered)
             )
         }
 
         item(key = "fc_cat_browser") {
             FocusedCategoryCard(
+                category = FocusedContentCategory.BROWSER,
                 icon = Icons.Rounded.Public,
                 title = stringResource(R.string.focused_browser_title),
                 summary = browserSummary,
                 status = state.browserStatus,
                 enabled = state.settings.browserEnabled,
+                timerMinutes = state.settings.browserTimerMinutes,
+                endAtMs = state.settings.browserEndAtMs,
+                remainingMs = state.settings.browserRemainingMs,
+                timerExhausted = state.settings.browserTimerExhausted,
+                timerDateIso = state.settings.browserTimerDateIso,
+                nowWallMs = nowWallMs,
                 onToggle = onToggleBrowserEnabled,
                 onOpenDetail = onOpenBrowser,
                 cardTestTag = "focused_category_browser_card",
@@ -387,6 +465,7 @@ private fun FocusedContentOverview(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
+                    .motionStaggeredEntrance(index = 4, visible = screenEntered)
             )
         }
 
@@ -394,7 +473,9 @@ private fun FocusedContentOverview(
             FocusedLimitationNoticeCard(
                 title = stringResource(R.string.focused_content_title),
                 body = stringResource(R.string.focused_always_on_note),
-                modifier = Modifier.widthIn(max = 640.dp)
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .motionStaggeredEntrance(index = 5, visible = screenEntered)
             )
         }
 
@@ -406,11 +487,18 @@ private fun FocusedContentOverview(
 
 @Composable
 private fun FocusedCategoryCard(
+    category: FocusedContentCategory,
     icon: ImageVector,
     title: String,
     summary: String,
     status: FocusedContentStatus,
     enabled: Boolean,
+    timerMinutes: Int,
+    endAtMs: Long,
+    remainingMs: Long,
+    timerExhausted: Boolean,
+    timerDateIso: String,
+    nowWallMs: Long,
     onToggle: (Boolean) -> Unit,
     onOpenDetail: () -> Unit,
     cardTestTag: String,
@@ -420,14 +508,29 @@ private fun FocusedCategoryCard(
     val cs = MaterialTheme.colorScheme
     val tokens = LocalIsleDesign.current
     val isBordered = tokens.style == DesignStyle.CLASSIC || (tokens.style == DesignStyle.MINIMAL && !tokens.isDark)
+    val cardInteraction = remember { MutableInteractionSource() }
+    val iconContainerColor by animateColorAsState(
+        targetValue = if (enabled) cs.primaryContainer else cs.surfaceContainerHigh,
+        animationSpec = tokens.motion.colorSpec,
+        label = "focused_cat_icon_bg"
+    )
+    val iconTintColor by animateColorAsState(
+        targetValue = if (enabled) cs.onPrimaryContainer else cs.onSurfaceVariant,
+        animationSpec = tokens.motion.colorSpec,
+        label = "focused_cat_icon_tint"
+    )
 
     Surface(
         onClick = onOpenDetail,
+        interactionSource = cardInteraction,
         shape = RoundedCornerShape(tokens.rowCardCornerRadius),
         color = cs.surfaceContainerLow,
         border = if (isBordered) BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.6f)) else null,
         tonalElevation = 0.dp,
-        modifier = modifier.testTag(cardTestTag)
+        modifier = modifier
+            .motionButtonPress(cardInteraction, pressedScale = tokens.motion.cardPressedScale)
+            .animateContentSize(animationSpec = tokens.motion.spatialSizeSpring)
+            .testTag(cardTestTag)
     ) {
         Column(
             modifier = Modifier
@@ -443,13 +546,13 @@ private fun FocusedCategoryCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(if (tokens.style == DesignStyle.CLASSIC) RoundedCornerShape(12.dp) else CircleShape)
-                        .background(if (enabled) cs.primaryContainer else cs.surfaceContainerHigh),
+                        .background(iconContainerColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (enabled) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                        tint = iconTintColor,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -484,7 +587,24 @@ private fun FocusedCategoryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                FocusedStatusBadge(status = status)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    FocusedStatusBadge(status = status)
+                    FocusedTimerCountdownPill(
+                        category = category,
+                        enabled = enabled,
+                        timerMinutes = timerMinutes,
+                        endAtMs = endAtMs,
+                        nowWallMs = nowWallMs,
+                        timerExhausted = timerExhausted,
+                        remainingMs = remainingMs,
+                        timerDateIso = timerDateIso
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)

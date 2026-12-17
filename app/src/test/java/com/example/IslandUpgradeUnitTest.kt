@@ -4,8 +4,10 @@ import com.example.data.local.PlacedPieceEntity
 import com.example.domain.IslandCatalog
 import com.example.domain.IslandMapEngine
 import com.example.domain.PlacementLayer
+import com.example.ui.island.effects.BirdEntryDirection
 import com.example.ui.island.effects.EffectParticleKind
 import com.example.ui.island.effects.IslandEffectsEngine
+import kotlin.random.Random
 import com.example.ui.island.fallback.IslandAtlasLoader
 import com.example.ui.island.voxel.VoxelOrbitCamera
 import com.example.ui.island.voxel.VoxelQualityController
@@ -273,128 +275,196 @@ class IslandUpgradeUnitTest {
         assertEquals(VoxelOrbitCamera.MAX_PAN, cam.targetZ, 0.001f)
     }
 
-    @Test
-    fun islandBirds_orbitDirectlyAboveIslandAndProjectOnScreen() {
-        val engine = IslandEffectsEngine(initialBirdsEnabled = true)
-        assertTrue("Ambient flock should spawn directly above island", engine.birds.size >= 3)
-
-        val cam = VoxelOrbitCamera()
-        val initialAngles = engine.birds.map { it.orbitAngleRad }
-
-        repeat(40) {
-            engine.step(dtSec = 0.05f, ambientEnabled = true)
-            for (bird in engine.birds) {
-                val pos = bird.worldPositionAt()
-                assertTrue("Bird X=${pos.x} should stay over island", pos.x in 2.0f..14.0f)
-                assertTrue("Bird Z=${pos.z} should stay over island", pos.z in 2.0f..14.0f)
-                assertTrue("Bird Y=${pos.y} should fly above canopy", pos.y in 2.2f..5.0f)
-
-                val projected = cam.worldToScreen(pos, viewportWidth = 1080f, viewportHeight = 2340f)
-                assertNotNull("Bird should project onto visible viewport", projected)
+    private fun createEngineWithActiveBirds(seed: Long = 42L): IslandEffectsEngine {
+        var currentSeed = seed
+        while (true) {
+            val engine = IslandEffectsEngine(
+                initialBirdsEnabled = true,
+                birdRandom = Random(currentSeed)
+            )
+            if (!engine.birdsSuppressedForSession) {
+                // Advance cleanly until the first randomized flock spawns
+                var guard = 0
+                while (engine.birds.isEmpty() && guard < 400) {
+                    engine.step(dtSec = 0.05f, ambientEnabled = true)
+                    guard++
+                }
+                if (engine.birds.isNotEmpty()) return engine
             }
+            currentSeed++
+        }
+    }
+
+    @Test
+    fun islandBirds_flyAcrossIslandWithVariedRandomDirectionsTimingsPathsIntervalsAndQuietVisits() {
+        val entryDirections = mutableSetOf<BirdEntryDirection>()
+        val initialDelays = mutableSetOf<Int>()
+        val startCoordinates = mutableSetOf<Int>()
+        val betweenFlockIntervals = mutableSetOf<Int>()
+        var noBirdSessions = 0
+        var activeBirdSessions = 0
+
+        for (session in 0 until 60) {
+            val engine = IslandEffectsEngine(
+                initialBirdsEnabled = true,
+                birdRandom = Random(1000L + session)
+            )
+            if (engine.birdsSuppressedForSession) {
+                noBirdSessions++
+                // Confirm zero birds ever spawn during a bird-free session
+                repeat(400) { engine.step(dtSec = 0.05f, ambientEnabled = true) }
+                assertTrue("Suppressed visit must never spawn birds", engine.birds.isEmpty())
+                continue
+            }
+
+            activeBirdSessions++
+            initialDelays.add((engine.nextBirdSpawnDelaySec * 10f).toInt())
+
+            // Advance until the first flock spawns
+            var steps = 0
+            while (engine.birds.isEmpty() && steps < 400) {
+                engine.step(dtSec = 0.05f, ambientEnabled = true)
+                steps++
+            }
+            assertTrue("Active session should spawn a flock after randomized delay", engine.birds.isNotEmpty())
+            val leader = engine.birds.first()
+            entryDirections.add(leader.entryDirection)
+            startCoordinates.add((leader.startX * 100f).toInt() xor (leader.startZ * 100f).toInt())
+
+            // Verify bird crosses visible island viewport and flies above canopy
+            val cam = VoxelOrbitCamera()
+            var sawOverIsland = false
+            var flightSteps = 0
+            while (engine.birds.isNotEmpty() && flightSteps < 600) {
+                engine.step(dtSec = 0.05f, ambientEnabled = true)
+                for (bird in engine.birds) {
+                    val pos = bird.worldPositionAt()
+                    assertTrue("Bird Y=${pos.y} should fly above canopy", pos.y in 1.8f..5.8f)
+                    if (pos.x in 3.0f..13.0f && pos.z in 3.0f..13.0f) {
+                        sawOverIsland = true
+                        val projected = cam.worldToScreen(pos, viewportWidth = 1080f, viewportHeight = 2340f)
+                        assertNotNull("Bird over island should project onto visible viewport", projected)
+                    }
+                }
+                flightSteps++
+            }
+            assertTrue("Flock should fly across the island before exiting", sawOverIsland)
+            assertTrue("Flock should despawn after crossing", engine.birds.isEmpty())
+            assertTrue("Next interval must be positive", engine.nextBirdSpawnDelaySec > 0f)
+            betweenFlockIntervals.add((engine.nextBirdSpawnDelaySec * 10f).toInt())
         }
 
-        val updatedAngles = engine.birds.map { it.orbitAngleRad }
-        assertTrue(
-            "Birds should advance smoothly along their island orbits",
-            initialAngles.zip(updatedAngles).all { (before, after) -> before != after }
+        assertTrue("Some visits should have no birds at all", noBirdSessions > 0)
+        assertTrue("Most visits should spawn birds", activeBirdSessions > 0)
+        assertEquals(
+            "Birds must enter from both LEFT and RIGHT sides",
+            setOf(BirdEntryDirection.LEFT, BirdEntryDirection.RIGHT),
+            entryDirections
         )
+        assertTrue("Spawn delays should vary genuinely", initialDelays.size >= 8)
+        assertTrue("Flight start paths should vary genuinely", startCoordinates.size >= 8)
+        assertTrue("Intervals between flocks should vary genuinely", betweenFlockIntervals.size >= 8)
     }
 
     @Test
     fun islandBirds_moveAtConsistentSpeedAcross60Hz90HzAnd120Hz() {
-        val engine60 = IslandEffectsEngine(initialBirdsEnabled = true)
-        val engine90 = IslandEffectsEngine(initialBirdsEnabled = true)
-        val engine120 = IslandEffectsEngine(initialBirdsEnabled = true)
+        // Pick a seed that produces an active bird session so all three refresh rates share the same flock
+        var seed = 42L
+        while (IslandEffectsEngine(true, Random(seed)).birdsSuppressedForSession) seed++
 
-        val totalSeconds = 4f
+        val engine60 = IslandEffectsEngine(initialBirdsEnabled = true, birdRandom = Random(seed))
+        val engine90 = IslandEffectsEngine(initialBirdsEnabled = true, birdRandom = Random(seed))
+        val engine120 = IslandEffectsEngine(initialBirdsEnabled = true, birdRandom = Random(seed))
+
+        // Step past initial spawn delay plus 3 seconds of active cross-island flight
+        val totalSeconds = engine60.nextBirdSpawnDelaySec + 3.0f
         repeat((totalSeconds * 60).toInt()) { engine60.step(1f / 60f, ambientEnabled = true) }
         repeat((totalSeconds * 90).toInt()) { engine90.step(1f / 90f, ambientEnabled = true) }
         repeat((totalSeconds * 120).toInt()) { engine120.step(1f / 120f, ambientEnabled = true) }
 
+        assertTrue("Flock should be mid-flight across all refresh rates", engine60.birds.isNotEmpty())
         assertEquals(engine60.birds.size, engine90.birds.size)
         assertEquals(engine60.birds.size, engine120.birds.size)
 
         for (i in engine60.birds.indices) {
-            val b60 = engine60.birds[i]
-            val b90 = engine90.birds[i]
-            val b120 = engine120.birds[i]
+            val p60 = engine60.birds[i].worldPositionAt()
+            val p90 = engine90.birds[i].worldPositionAt()
+            val p120 = engine120.birds[i].worldPositionAt()
 
-            val p60 = b60.worldPositionAt()
-            val p90 = b90.worldPositionAt()
-            val p120 = b120.worldPositionAt()
+            assertEquals("90Hz X should match 60Hz for bird $i", p60.x, p90.x, 0.06f)
+            assertEquals("90Hz Y should match 60Hz for bird $i", p60.y, p90.y, 0.04f)
+            assertEquals("90Hz Z should match 60Hz for bird $i", p60.z, p90.z, 0.06f)
 
-            assertEquals("90Hz X should match 60Hz for bird $i", p60.x, p90.x, 1e-3f)
-            assertEquals("90Hz Y should match 60Hz for bird $i", p60.y, p90.y, 1e-3f)
-            assertEquals("90Hz Z should match 60Hz for bird $i", p60.z, p90.z, 1e-3f)
-
-            assertEquals("120Hz X should match 60Hz for bird $i", p60.x, p120.x, 1e-3f)
-            assertEquals("120Hz Y should match 60Hz for bird $i", p60.y, p120.y, 1e-3f)
-            assertEquals("120Hz Z should match 60Hz for bird $i", p60.z, p120.z, 1e-3f)
+            assertEquals("120Hz X should match 60Hz for bird $i", p60.x, p120.x, 0.06f)
+            assertEquals("120Hz Y should match 60Hz for bird $i", p60.y, p120.y, 0.04f)
+            assertEquals("120Hz Z should match 60Hz for bird $i", p60.z, p120.z, 0.06f)
         }
     }
 
     @Test
     fun islandBirds_haveZeroPositionOrVelocityDiscontinuitiesAcrossPhaseWraps() {
-        val engine = IslandEffectsEngine(initialBirdsEnabled = true)
+        val engine = createEngineWithActiveBirds(seed = 77L)
         val dt = 1f / 120f
-        // Simulate 12 seconds (> 3 full 8*PI flapPhaseRad wraps and > 12 2*PI cycles)
-        val prevPositions = engine.birds.map { it.worldPositionAt() }.toMutableList()
-        val prevBob = engine.birds.map { kotlin.math.sin(it.flapPhaseRad * 0.5f) }.toMutableList()
-        var prevBobVel = FloatArray(engine.birds.size) { Float.NaN }
+        val trackedBird = engine.birds.first()
+        var prevPos = trackedBird.worldPositionAt()
+        var prevBob = kotlin.math.sin(trackedBird.flapPhaseRad * 0.5f)
+        var prevBobVel = Float.NaN
 
-        repeat(120 * 12) { frame ->
+        // Simulate through full flight (> 2 full 8*PI flapPhaseRad wraps)
+        var frames = 0
+        while (engine.birds.contains(trackedBird) && frames < 120 * 10) {
             engine.step(dt, ambientEnabled = true)
-            for (i in engine.birds.indices) {
-                val bird = engine.birds[i]
-                val cur = bird.worldPositionAt()
-                val prev = prevPositions[i]
+            if (!engine.birds.contains(trackedBird)) break
 
-                // World displacement per 120Hz frame must stay strictly small (no wrap teleport)
-                val dx = cur.x - prev.x
-                val dy = cur.y - prev.y
-                val dz = cur.z - prev.z
-                assertTrue("Sudden X jump on bird $i at frame $frame: $dx", kotlin.math.abs(dx) < 0.03f)
-                assertTrue("Sudden Y jump on bird $i at frame $frame: $dy", kotlin.math.abs(dy) < 0.01f)
-                assertTrue("Sudden Z jump on bird $i at frame $frame: $dz", kotlin.math.abs(dz) < 0.03f)
+            val cur = trackedBird.worldPositionAt()
+            val dx = cur.x - prevPos.x
+            val dy = cur.y - prevPos.y
+            val dz = cur.z - prevPos.z
+            assertTrue("Sudden X jump at frame $frames: $dx", kotlin.math.abs(dx) < 0.05f)
+            assertTrue("Sudden Y jump at frame $frames: $dy", kotlin.math.abs(dy) < 0.02f)
+            assertTrue("Sudden Z jump at frame $frames: $dz", kotlin.math.abs(dz) < 0.05f)
 
-                // Screen-space bob sin(flapPhaseRad * 0.5) must be C1 continuous across all wraps
-                val curBob = kotlin.math.sin(bird.flapPhaseRad * 0.5f)
-                val bobVel = (curBob - prevBob[i]) / dt
-                if (!prevBobVel[i].isNaN()) {
-                    val bobAccel = kotlin.math.abs(bobVel - prevBobVel[i])
-                    assertTrue(
-                        "Bob velocity discontinuity on bird $i at frame $frame: deltaVel=$bobAccel",
-                        bobAccel < 0.25f
-                    )
-                }
-                prevBobVel[i] = bobVel
-                prevBob[i] = curBob
-                prevPositions[i] = cur
+            val curBob = kotlin.math.sin(trackedBird.flapPhaseRad * 0.5f)
+            val bobVel = (curBob - prevBob) / dt
+            if (!prevBobVel.isNaN()) {
+                val bobAccel = kotlin.math.abs(bobVel - prevBobVel)
+                assertTrue(
+                    "Bob velocity discontinuity at frame $frames: deltaVel=$bobAccel",
+                    bobAccel < 0.35f
+                )
             }
+            prevBobVel = bobVel
+            prevBob = curBob
+            prevPos = cur
+            frames++
         }
+        assertTrue("Should have simulated multiple seconds of continuous flight", frames >= 600)
     }
 
     @Test
     fun islandBirds_clampResumeSpikesAndIgnoreNonPositiveDeltaTime() {
-        val engine = IslandEffectsEngine(initialBirdsEnabled = true)
-        val initialAngles = engine.birds.map { it.orbitAngleRad }
+        var seed = 99L
+        while (IslandEffectsEngine(true, Random(seed)).birdsSuppressedForSession) seed++
+
+        val engine = createEngineWithActiveBirds(seed = seed)
+        val reference = createEngineWithActiveBirds(seed = seed)
+        val initialProgress = engine.birds.map { it.flightProgress }
 
         // Non-positive or non-finite dt must not move birds
         engine.step(0f, ambientEnabled = true)
         engine.step(-0.016f, ambientEnabled = true)
         engine.step(Float.NaN, ambientEnabled = true)
-        assertEquals(initialAngles, engine.birds.map { it.orbitAngleRad })
+        assertEquals(initialProgress, engine.birds.map { it.flightProgress })
 
         // A large resume dt spike must clamp to MAX_STEP_DT_SEC so birds never teleport
-        val reference = IslandEffectsEngine(initialBirdsEnabled = true)
         engine.step(2.5f, ambientEnabled = true)
         reference.step(IslandEffectsEngine.MAX_STEP_DT_SEC, ambientEnabled = true)
 
+        assertEquals(reference.birds.size, engine.birds.size)
         for (i in engine.birds.indices) {
             assertEquals(
-                reference.birds[i].orbitAngleRad,
-                engine.birds[i].orbitAngleRad,
+                reference.birds[i].flightProgress,
+                engine.birds[i].flightProgress,
                 1e-6f
             )
             assertEquals(

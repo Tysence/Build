@@ -2,6 +2,8 @@ package com.example.ui.components
 
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,7 +57,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,20 +67,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -536,6 +557,33 @@ private fun FocusCircularDial(
     }
 }
 
+private val SplitFlapEasing = CubicBezierEasing(0.24f, 0.84f, 0.36f, 1.0f)
+
+private fun createSplitFlapShape(isTop: Boolean, cornerRadiusPx: Float): Shape = GenericShape { size, _ ->
+    val full = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = 0f,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
+            )
+        )
+    }
+    val half = Path().apply {
+        addRect(
+            Rect(
+                left = 0f,
+                top = if (isTop) 0f else size.height / 2f,
+                right = size.width,
+                bottom = if (isTop) size.height / 2f else size.height
+            )
+        )
+    }
+    op(full, half, PathOperation.Intersect)
+}
+
 @Composable
 private fun FocusFlipTimer(
     formattedTime: String,
@@ -547,6 +595,8 @@ private fun FocusFlipTimer(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
+    val tokens = com.example.ui.theme.LocalIsleDesign.current
+    val density = LocalDensity.current
     val segments = remember(formattedTime, isFlowtimeIdle) {
         if (isFlowtimeIdle) listOf("∞") else formattedTime.split(":")
     }
@@ -572,6 +622,19 @@ private fun FocusFlipTimer(
         segments.size >= 3 -> 42.sp
         else -> 58.sp
     }
+    val digitStyle = MaterialTheme.typography.displayLarge.copy(
+        fontSize = fontSize,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum"
+    )
+    val cornerRadius = 20.dp
+    val cornerRadiusPx = with(density) { cornerRadius.toPx() }
+    val topHalfShape = remember(cornerRadiusPx) {
+        createSplitFlapShape(isTop = true, cornerRadiusPx = cornerRadiusPx)
+    }
+    val bottomHalfShape = remember(cornerRadiusPx) {
+        createSplitFlapShape(isTop = false, cornerRadiusPx = cornerRadiusPx)
+    }
 
     Column(
         modifier = modifier,
@@ -583,31 +646,23 @@ private fun FocusFlipTimer(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.testTag("focus_dial_time")
         ) {
-            segments.forEach { part ->
-                Box(
-                    modifier = Modifier
-                        .size(width = tileWidth, height = tileHeight)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(tileBg)
-                        .border(1.dp, tileBorder, RoundedCornerShape(20.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = part.padStart(if (isFlowtimeIdle) 1 else 2, '0'),
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = fontSize,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = digitColor,
-                        maxLines = 1
-                    )
-                    // Center split-flap hinge line
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(hingeColor)
+            segments.forEachIndexed { index, part ->
+                val unitKey = if (isFlowtimeIdle) -1 else segments.size - 1 - index
+                val paddedPart = part.padStart(if (isFlowtimeIdle) 1 else 2, '0')
+                key(unitKey) {
+                    FlipDigitTile(
+                        targetText = paddedPart,
+                        tileWidth = tileWidth,
+                        tileHeight = tileHeight,
+                        cornerRadius = cornerRadius,
+                        topHalfShape = topHalfShape,
+                        bottomHalfShape = bottomHalfShape,
+                        tileBg = tileBg,
+                        tileBorder = tileBorder,
+                        digitColor = digitColor,
+                        digitStyle = digitStyle,
+                        hingeColor = hingeColor,
+                        reduceMotion = tokens.reduceMotion
                     )
                 }
             }
@@ -621,6 +676,237 @@ private fun FocusFlipTimer(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag("focus_dial_subtitle")
         )
+    }
+}
+
+@Composable
+private fun FlipDigitTile(
+    targetText: String,
+    tileWidth: Dp,
+    tileHeight: Dp,
+    cornerRadius: Dp,
+    topHalfShape: Shape,
+    bottomHalfShape: Shape,
+    tileBg: Color,
+    tileBorder: Color,
+    digitColor: Color,
+    digitStyle: TextStyle,
+    hingeColor: Color,
+    reduceMotion: Boolean
+) {
+    var fromText by remember { mutableStateOf(targetText) }
+    var toText by remember { mutableStateOf(targetText) }
+    val flipProgress = remember { Animatable(1f) }
+
+    LaunchedEffect(targetText, reduceMotion) {
+        if (targetText == toText) return@LaunchedEffect
+        if (reduceMotion) {
+            fromText = targetText
+            toText = targetText
+            flipProgress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        fromText = toText
+        toText = targetText
+        flipProgress.snapTo(0f)
+        flipProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = 420,
+                easing = SplitFlapEasing
+            )
+        )
+        fromText = toText
+    }
+
+    val p = flipProgress.value.coerceIn(0f, 1f)
+    val isFlipping = fromText != toText && p < 1f
+    val cardShape = RoundedCornerShape(cornerRadius)
+
+    Box(
+        modifier = Modifier
+            .size(width = tileWidth, height = tileHeight)
+            .semantics(mergeDescendants = false) {
+                text = AnnotatedString(targetText)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (!isFlipping) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(cardShape)
+                    .background(tileBg)
+                    .border(1.dp, tileBorder, cardShape)
+                    .clearAndSetSemantics {},
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = toText,
+                    style = digitStyle,
+                    color = digitColor,
+                    maxLines = 1
+                )
+            }
+        } else if (p <= 0.5f) {
+            val angleDeg = -180f * p
+            val cosProj = cos(angleDeg * PI / 180.0).toFloat().coerceIn(0f, 1f)
+            val revealBottomFraction = 0.5f * (1f - cosProj)
+            val castShadeAlpha = (1f - p * 2f) * 0.18f
+            val flapShadeAlpha = (p * 2f) * 0.28f
+
+            // Revealed upper strip of new digit behind falling flap
+            FlipHalfFace(
+                digit = toText,
+                digitColor = digitColor,
+                digitStyle = digitStyle,
+                halfBg = tileBg,
+                shadeAlpha = castShadeAlpha,
+                halfShape = topHalfShape,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        clipRect(bottom = size.height * revealBottomFraction) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+            )
+
+            // Stationary lower half of old digit
+            FlipHalfFace(
+                digit = fromText,
+                digitColor = digitColor,
+                digitStyle = digitStyle,
+                halfBg = tileBg,
+                shadeAlpha = 0f,
+                halfShape = bottomHalfShape,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Falling top flap of old digit folding toward the hinge
+            FlipHalfFace(
+                digit = fromText,
+                digitColor = digitColor,
+                digitStyle = digitStyle,
+                halfBg = tileBg,
+                shadeAlpha = flapShadeAlpha,
+                halfShape = topHalfShape,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        cameraDistance = 14f * density
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        rotationX = angleDeg
+                    }
+            )
+
+            // Outer frame border stays crisp during 3D flap motion
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(1.dp, tileBorder, cardShape)
+                    .clearAndSetSemantics {}
+            )
+        } else {
+            val angleDeg = 180f * (1f - p)
+            val cosProj = cos(angleDeg * PI / 180.0).toFloat().coerceIn(0f, 1f)
+            val revealTopFraction = 0.5f * (1f + cosProj)
+            val flapShadeAlpha = ((1f - p) * 2f) * 0.24f
+
+            // Stationary upper half of new digit
+            FlipHalfFace(
+                digit = toText,
+                digitColor = digitColor,
+                digitStyle = digitStyle,
+                halfBg = tileBg,
+                shadeAlpha = 0f,
+                halfShape = topHalfShape,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Remaining uncovered lower strip of old digit below unfolding flap
+            FlipHalfFace(
+                digit = fromText,
+                digitColor = digitColor,
+                digitStyle = digitStyle,
+                halfBg = tileBg,
+                shadeAlpha = 0f,
+                halfShape = bottomHalfShape,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        clipRect(top = size.height * revealTopFraction) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+            )
+
+            // Unfolding bottom flap of new digit landing onto the lower card
+            FlipHalfFace(
+                digit = toText,
+                digitColor = digitColor,
+                digitStyle = digitStyle,
+                halfBg = tileBg,
+                shadeAlpha = flapShadeAlpha,
+                halfShape = bottomHalfShape,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        cameraDistance = 14f * density
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        rotationX = angleDeg
+                    }
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(1.dp, tileBorder, cardShape)
+                    .clearAndSetSemantics {}
+            )
+        }
+
+        // Center split-flap hinge line
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(hingeColor)
+                .clearAndSetSemantics {}
+        )
+    }
+}
+
+@Composable
+private fun FlipHalfFace(
+    digit: String,
+    digitColor: Color,
+    digitStyle: TextStyle,
+    halfBg: Color,
+    shadeAlpha: Float,
+    halfShape: Shape,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(halfShape)
+            .background(halfBg)
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = digit,
+            style = digitStyle,
+            color = digitColor,
+            maxLines = 1
+        )
+        if (shadeAlpha > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = shadeAlpha))
+            )
+        }
     }
 }
 

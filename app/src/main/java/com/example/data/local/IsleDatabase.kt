@@ -20,13 +20,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserNoteEntity::class,
         CustomNotificationEntity::class,
         FocusedYouTubeChannelEntity::class,
-        FocusedWebsiteEntity::class
+        FocusedWebsiteEntity::class,
+        UsageSessionEntity::class,
+        ScreenIntervalEntity::class,
+        UsageSyncStateEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class IsleDatabase : RoomDatabase() {
     abstract fun isleDao(): IsleDao
+    abstract fun usageLedgerDao(): UsageLedgerDao
 
     companion object {
         @Volatile
@@ -332,6 +336,82 @@ abstract class IsleDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Non-destructive migration from v10 to v11: creates the three-tier event-sourced usage
+         * ledger (`usage_sessions`, `screen_intervals`, `sync_state`) while preserving all
+         * existing `daily_usage` history, exclusions, limits, island pieces, notes, and settings.
+         */
+        val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `usage_sessions` (
+                        `session_id` TEXT NOT NULL,
+                        `package_name` TEXT NOT NULL,
+                        `start_utc_ms` INTEGER NOT NULL,
+                        `end_utc_ms` INTEGER NOT NULL,
+                        `local_date` TEXT NOT NULL,
+                        `duration_ms` INTEGER NOT NULL,
+                        `is_finalized` INTEGER NOT NULL,
+                        `is_multi_window_overlap` INTEGER NOT NULL,
+                        `start_source` TEXT NOT NULL,
+                        `close_source` TEXT NOT NULL,
+                        `sync_generation` INTEGER NOT NULL,
+                        PRIMARY KEY(`session_id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_usage_sessions_local_date_package_name`
+                    ON `usage_sessions` (`local_date`, `package_name`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_usage_sessions_start_utc_ms`
+                    ON `usage_sessions` (`start_utc_ms`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `screen_intervals` (
+                        `interval_id` TEXT NOT NULL,
+                        `start_utc_ms` INTEGER NOT NULL,
+                        `end_utc_ms` INTEGER NOT NULL,
+                        `local_date` TEXT NOT NULL,
+                        `duration_ms` INTEGER NOT NULL,
+                        `sync_generation` INTEGER NOT NULL,
+                        PRIMARY KEY(`interval_id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_screen_intervals_local_date_start_utc_ms`
+                    ON `screen_intervals` (`local_date`, `start_utc_ms`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sync_state` (
+                        `id` INTEGER NOT NULL,
+                        `last_ingested_event_utc_ms` INTEGER NOT NULL,
+                        `earliest_ingested_utc_ms` INTEGER NOT NULL,
+                        `last_boot_count` INTEGER NOT NULL,
+                        `last_known_timezone_id` TEXT NOT NULL,
+                        `last_sync_wall_utc_ms` INTEGER NOT NULL,
+                        `last_sync_elapsed_ms` INTEGER NOT NULL,
+                        `last_device_boundary_utc_ms` INTEGER NOT NULL,
+                        `sync_generation` INTEGER NOT NULL,
+                        `clock_freeze_cutoff_date_iso` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): IsleDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -348,7 +428,8 @@ abstract class IsleDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .build()
                     .also { INSTANCE = it }

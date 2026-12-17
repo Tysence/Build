@@ -18,7 +18,16 @@ import com.example.domain.IslandEconomy
 import java.io.File
 import com.example.domain.TimeOfDayOverride
 import com.example.domain.VacationLockState
+import com.example.domain.discipline.DisciplineFocusSessionRecord
+import com.example.domain.discipline.DisciplineModeState
+import com.example.domain.discipline.DisciplinePolicy
+import com.example.domain.discipline.DisciplineReconcileResult
+import com.example.domain.discipline.GrayscaleVerification
+import com.example.domain.discipline.ObsessionActivationResult
+import org.json.JSONArray
+import org.json.JSONObject
 import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentCategory
 import com.example.domain.focused.FocusedContentSettings
 import androidx.compose.ui.graphics.Color
 import com.example.ui.theme.AccentOption
@@ -141,31 +150,112 @@ data class IslePrefsState(
     val focusDefaultMode: FocusMode = FocusMode.TIMER,
     // One-time Accessibility permission prompt tracking
     val guardPermissionPrompted: Boolean = false,
-    // Focused Content permanent restriction settings (independent of Focus Sessions & Vacation)
+    // Focused Content restriction settings (independent of Focus Sessions & Vacation)
     val focusedYoutubeEnabled: Boolean = false,
     val focusedYoutubeBlockShorts: Boolean = true,
     val focusedYoutubeApprovedChannelsOnly: Boolean = false,
+    val focusedYoutubeTimerMinutes: Int = 0,
+    val focusedYoutubeEndAtMs: Long = 0L,
+    val focusedYoutubeRemainingMs: Long = 0L,
+    val focusedYoutubeTimerExhausted: Boolean = false,
     val focusedSocialEnabled: Boolean = false,
     val focusedInstagramBlockReels: Boolean = false,
     val focusedFacebookBlockReels: Boolean = false,
     val focusedSnapchatBlockSpotlight: Boolean = false,
+    val focusedSocialTimerMinutes: Int = 0,
+    val focusedSocialEndAtMs: Long = 0L,
+    val focusedSocialRemainingMs: Long = 0L,
+    val focusedSocialTimerExhausted: Boolean = false,
     val focusedBrowserEnabled: Boolean = false,
     val focusedBrowserMode: BrowserFilterMode = BrowserFilterMode.BLOCKLIST,
-    val focusedAccessibilityExplained: Boolean = false
+    val focusedBrowserTimerMinutes: Int = 0,
+    val focusedBrowserEndAtMs: Long = 0L,
+    val focusedBrowserRemainingMs: Long = 0L,
+    val focusedBrowserTimerExhausted: Boolean = false,
+    val focusedAccessibilityExplained: Boolean = false,
+    val focusedYoutubeTimerDateIso: String = "",
+    val focusedSocialTimerDateIso: String = "",
+    val focusedBrowserTimerDateIso: String = "",
+    // Discipline Mode & nested Obsession Mode persisted state
+    val disciplineModeEnabled: Boolean = false,
+    val obsessionModeEnabled: Boolean = false,
+    val obsessionPreviousDesignStyle: String = "",
+    val disciplineDailyLimitLatchDateIso: String = "",
+    val disciplineStartedAtMs: Long = 0L,
+    val obsessionStartedAtMs: Long = 0L,
+    val disciplineFocusSessions: List<DisciplineFocusSessionRecord> = emptyList()
 ) {
+    val disciplineModeState: DisciplineModeState
+        get() = DisciplineModeState(
+            disciplineEnabled = disciplineModeEnabled,
+            obsessionEnabled = obsessionModeEnabled && disciplineModeEnabled,
+            previousDesignStyle = obsessionPreviousDesignStyle
+                .takeIf { it.isNotBlank() }
+                ?.let { raw -> DesignStyle.entries.firstOrNull { it.name == raw } },
+            dailyLimitLockedDateIso = disciplineDailyLimitLatchDateIso,
+            startedAtMs = if (disciplineModeEnabled) disciplineStartedAtMs else 0L,
+            obsessionStartedAtMs = if (disciplineModeEnabled && obsessionModeEnabled) obsessionStartedAtMs else 0L
+        )
+
+    val isObsessionStyleLocked: Boolean
+        get() = disciplineModeEnabled && obsessionModeEnabled
+
     val focusedContentSettings: FocusedContentSettings
         get() = FocusedContentSettings(
             youtubeEnabled = focusedYoutubeEnabled,
             youtubeBlockShorts = focusedYoutubeBlockShorts,
             youtubeApprovedChannelsOnly = focusedYoutubeApprovedChannelsOnly,
+            youtubeTimerMinutes = focusedYoutubeTimerMinutes,
+            youtubeEndAtMs = focusedYoutubeEndAtMs,
+            youtubeRemainingMs = focusedYoutubeRemainingMs,
+            youtubeTimerExhausted = focusedYoutubeTimerExhausted,
             socialEnabled = focusedSocialEnabled,
             instagramBlockReels = focusedInstagramBlockReels,
             facebookBlockReels = focusedFacebookBlockReels,
             snapchatBlockSpotlight = focusedSnapchatBlockSpotlight,
+            socialTimerMinutes = focusedSocialTimerMinutes,
+            socialEndAtMs = focusedSocialEndAtMs,
+            socialRemainingMs = focusedSocialRemainingMs,
+            socialTimerExhausted = focusedSocialTimerExhausted,
             browserEnabled = focusedBrowserEnabled,
             browserMode = focusedBrowserMode,
-            accessibilityExplained = focusedAccessibilityExplained
+            browserTimerMinutes = focusedBrowserTimerMinutes,
+            browserEndAtMs = focusedBrowserEndAtMs,
+            browserRemainingMs = focusedBrowserRemainingMs,
+            browserTimerExhausted = focusedBrowserTimerExhausted,
+            accessibilityExplained = focusedAccessibilityExplained,
+            youtubeTimerDateIso = focusedYoutubeTimerDateIso,
+            socialTimerDateIso = focusedSocialTimerDateIso,
+            browserTimerDateIso = focusedBrowserTimerDateIso
         )
+
+    fun withFocusedSettings(updated: FocusedContentSettings): IslePrefsState = copy(
+        focusedYoutubeEnabled = updated.youtubeEnabled,
+        focusedYoutubeBlockShorts = updated.youtubeBlockShorts,
+        focusedYoutubeApprovedChannelsOnly = updated.youtubeApprovedChannelsOnly,
+        focusedYoutubeTimerMinutes = updated.youtubeTimerMinutes,
+        focusedYoutubeEndAtMs = updated.youtubeEndAtMs,
+        focusedYoutubeRemainingMs = updated.youtubeRemainingMs,
+        focusedYoutubeTimerExhausted = updated.youtubeTimerExhausted,
+        focusedSocialEnabled = updated.socialEnabled,
+        focusedInstagramBlockReels = updated.instagramBlockReels,
+        focusedFacebookBlockReels = updated.facebookBlockReels,
+        focusedSnapchatBlockSpotlight = updated.snapchatBlockSpotlight,
+        focusedSocialTimerMinutes = updated.socialTimerMinutes,
+        focusedSocialEndAtMs = updated.socialEndAtMs,
+        focusedSocialRemainingMs = updated.socialRemainingMs,
+        focusedSocialTimerExhausted = updated.socialTimerExhausted,
+        focusedBrowserEnabled = updated.browserEnabled,
+        focusedBrowserMode = updated.browserMode,
+        focusedBrowserTimerMinutes = updated.browserTimerMinutes,
+        focusedBrowserEndAtMs = updated.browserEndAtMs,
+        focusedBrowserRemainingMs = updated.browserRemainingMs,
+        focusedBrowserTimerExhausted = updated.browserTimerExhausted,
+        focusedAccessibilityExplained = updated.accessibilityExplained,
+        focusedYoutubeTimerDateIso = updated.youtubeTimerDateIso,
+        focusedSocialTimerDateIso = updated.socialTimerDateIso,
+        focusedBrowserTimerDateIso = updated.browserTimerDateIso
+    )
 
     val resolvedAccentColor: Color
         get() = if (customAccentColorArgb != 0) Color(customAccentColorArgb) else accentOption.swatchColor
@@ -283,13 +373,37 @@ class IslePreferences(
         val FOCUSED_YT_ENABLED = booleanPreferencesKey("focused_yt_enabled")
         val FOCUSED_YT_BLOCK_SHORTS = booleanPreferencesKey("focused_yt_block_shorts")
         val FOCUSED_YT_APPROVED_ONLY = booleanPreferencesKey("focused_yt_approved_only")
+        val FOCUSED_YT_TIMER_MINUTES = intPreferencesKey("focused_yt_timer_minutes")
+        val FOCUSED_YT_END_AT_MS = longPreferencesKey("focused_yt_end_at_ms")
+        val FOCUSED_YT_REMAINING_MS = longPreferencesKey("focused_yt_remaining_ms")
+        val FOCUSED_YT_TIMER_EXHAUSTED = booleanPreferencesKey("focused_yt_timer_exhausted")
         val FOCUSED_SOCIAL_ENABLED = booleanPreferencesKey("focused_social_enabled")
         val FOCUSED_IG_REELS = booleanPreferencesKey("focused_ig_reels")
         val FOCUSED_FB_REELS = booleanPreferencesKey("focused_fb_reels")
         val FOCUSED_SC_SPOTLIGHT = booleanPreferencesKey("focused_sc_spotlight")
+        val FOCUSED_SOCIAL_TIMER_MINUTES = intPreferencesKey("focused_social_timer_minutes")
+        val FOCUSED_SOCIAL_END_AT_MS = longPreferencesKey("focused_social_end_at_ms")
+        val FOCUSED_SOCIAL_REMAINING_MS = longPreferencesKey("focused_social_remaining_ms")
+        val FOCUSED_SOCIAL_TIMER_EXHAUSTED = booleanPreferencesKey("focused_social_timer_exhausted")
         val FOCUSED_BROWSER_ENABLED = booleanPreferencesKey("focused_browser_enabled")
         val FOCUSED_BROWSER_MODE = stringPreferencesKey("focused_browser_mode")
+        val FOCUSED_BROWSER_TIMER_MINUTES = intPreferencesKey("focused_browser_timer_minutes")
+        val FOCUSED_BROWSER_END_AT_MS = longPreferencesKey("focused_browser_end_at_ms")
+        val FOCUSED_BROWSER_REMAINING_MS = longPreferencesKey("focused_browser_remaining_ms")
+        val FOCUSED_BROWSER_TIMER_EXHAUSTED = booleanPreferencesKey("focused_browser_timer_exhausted")
         val FOCUSED_ACCESSIBILITY_EXPLAINED = booleanPreferencesKey("focused_accessibility_explained")
+        val FOCUSED_YT_TIMER_DATE_ISO = stringPreferencesKey("focused_yt_timer_date_iso")
+        val FOCUSED_SOCIAL_TIMER_DATE_ISO = stringPreferencesKey("focused_social_timer_date_iso")
+        val FOCUSED_BROWSER_TIMER_DATE_ISO = stringPreferencesKey("focused_browser_timer_date_iso")
+
+        // Discipline Mode & Obsession Mode keys
+        val DISCIPLINE_MODE_ENABLED = booleanPreferencesKey("discipline_mode_enabled")
+        val OBSESSION_MODE_ENABLED = booleanPreferencesKey("obsession_mode_enabled")
+        val OBSESSION_PREVIOUS_DESIGN_STYLE = stringPreferencesKey("obsession_previous_design_style")
+        val DISCIPLINE_DAILY_LIMIT_LATCH_DATE = stringPreferencesKey("discipline_daily_limit_latch_date")
+        val DISCIPLINE_STARTED_AT_MS = longPreferencesKey("discipline_started_at_ms")
+        val OBSESSION_STARTED_AT_MS = longPreferencesKey("obsession_started_at_ms")
+        val DISCIPLINE_FOCUS_SESSIONS_JSON = stringPreferencesKey("discipline_focus_sessions_json")
     }
 
     val stateFlow: Flow<IslePrefsState> = dataStore.data.map { prefs ->
@@ -377,13 +491,50 @@ class IslePreferences(
             focusedYoutubeEnabled = prefs[Keys.FOCUSED_YT_ENABLED] ?: false,
             focusedYoutubeBlockShorts = prefs[Keys.FOCUSED_YT_BLOCK_SHORTS] ?: true,
             focusedYoutubeApprovedChannelsOnly = prefs[Keys.FOCUSED_YT_APPROVED_ONLY] ?: false,
+            focusedYoutubeTimerMinutes = FocusedContentSettings.clampTimerMinutes(prefs[Keys.FOCUSED_YT_TIMER_MINUTES] ?: 0),
+            focusedYoutubeEndAtMs = (prefs[Keys.FOCUSED_YT_END_AT_MS] ?: 0L).coerceAtLeast(0L),
+            focusedYoutubeRemainingMs = (prefs[Keys.FOCUSED_YT_REMAINING_MS] ?: 0L).coerceAtLeast(0L),
+            focusedYoutubeTimerExhausted = prefs[Keys.FOCUSED_YT_TIMER_EXHAUSTED] ?: false,
             focusedSocialEnabled = prefs[Keys.FOCUSED_SOCIAL_ENABLED] ?: false,
             focusedInstagramBlockReels = prefs[Keys.FOCUSED_IG_REELS] ?: false,
             focusedFacebookBlockReels = prefs[Keys.FOCUSED_FB_REELS] ?: false,
             focusedSnapchatBlockSpotlight = prefs[Keys.FOCUSED_SC_SPOTLIGHT] ?: false,
+            focusedSocialTimerMinutes = FocusedContentSettings.clampTimerMinutes(prefs[Keys.FOCUSED_SOCIAL_TIMER_MINUTES] ?: 0),
+            focusedSocialEndAtMs = (prefs[Keys.FOCUSED_SOCIAL_END_AT_MS] ?: 0L).coerceAtLeast(0L),
+            focusedSocialRemainingMs = (prefs[Keys.FOCUSED_SOCIAL_REMAINING_MS] ?: 0L).coerceAtLeast(0L),
+            focusedSocialTimerExhausted = prefs[Keys.FOCUSED_SOCIAL_TIMER_EXHAUSTED] ?: false,
             focusedBrowserEnabled = prefs[Keys.FOCUSED_BROWSER_ENABLED] ?: false,
             focusedBrowserMode = BrowserFilterMode.fromStored(prefs[Keys.FOCUSED_BROWSER_MODE]),
-            focusedAccessibilityExplained = prefs[Keys.FOCUSED_ACCESSIBILITY_EXPLAINED] ?: false
+            focusedBrowserTimerMinutes = FocusedContentSettings.clampTimerMinutes(prefs[Keys.FOCUSED_BROWSER_TIMER_MINUTES] ?: 0),
+            focusedBrowserEndAtMs = (prefs[Keys.FOCUSED_BROWSER_END_AT_MS] ?: 0L).coerceAtLeast(0L),
+            focusedBrowserRemainingMs = (prefs[Keys.FOCUSED_BROWSER_REMAINING_MS] ?: 0L).coerceAtLeast(0L),
+            focusedBrowserTimerExhausted = prefs[Keys.FOCUSED_BROWSER_TIMER_EXHAUSTED] ?: false,
+            focusedAccessibilityExplained = prefs[Keys.FOCUSED_ACCESSIBILITY_EXPLAINED] ?: false,
+            focusedYoutubeTimerDateIso = prefs[Keys.FOCUSED_YT_TIMER_DATE_ISO] ?: "",
+            focusedSocialTimerDateIso = prefs[Keys.FOCUSED_SOCIAL_TIMER_DATE_ISO] ?: "",
+            focusedBrowserTimerDateIso = prefs[Keys.FOCUSED_BROWSER_TIMER_DATE_ISO] ?: "",
+            disciplineModeEnabled = prefs[Keys.DISCIPLINE_MODE_ENABLED] ?: false,
+            obsessionModeEnabled = (prefs[Keys.DISCIPLINE_MODE_ENABLED] ?: false) &&
+                (prefs[Keys.OBSESSION_MODE_ENABLED] ?: false),
+            obsessionPreviousDesignStyle = prefs[Keys.OBSESSION_PREVIOUS_DESIGN_STYLE] ?: "",
+            disciplineDailyLimitLatchDateIso = prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] ?: "",
+            disciplineStartedAtMs = if (prefs[Keys.DISCIPLINE_MODE_ENABLED] == true) {
+                (prefs[Keys.DISCIPLINE_STARTED_AT_MS] ?: 0L).coerceAtLeast(0L)
+            } else {
+                0L
+            },
+            obsessionStartedAtMs = if (prefs[Keys.DISCIPLINE_MODE_ENABLED] == true &&
+                prefs[Keys.OBSESSION_MODE_ENABLED] == true
+            ) {
+                (prefs[Keys.OBSESSION_STARTED_AT_MS] ?: 0L).coerceAtLeast(0L)
+            } else {
+                0L
+            },
+            disciplineFocusSessions = if (prefs[Keys.DISCIPLINE_MODE_ENABLED] == true) {
+                decodeDisciplineFocusSessions(prefs[Keys.DISCIPLINE_FOCUS_SESSIONS_JSON])
+            } else {
+                emptyList()
+            }
         )
     }
 
@@ -394,8 +545,15 @@ class IslePreferences(
     }
 
     suspend fun setDailyGoalMinutes(minutes: Int) {
-        dataStore.edit {
-            it[Keys.DAILY_GOAL_MINUTES] = minutes.coerceIn(MIN_DAILY_LIMIT_MINUTES, MAX_DAILY_LIMIT_MINUTES)
+        dataStore.edit { prefs ->
+            val disciplineOn = prefs[Keys.DISCIPLINE_MODE_ENABLED] ?: false
+            val clamped = DisciplinePolicy.clampDailyGoalForDiscipline(
+                requestedGoalMinutes = minutes,
+                disciplineEnabled = disciplineOn,
+                minMinutes = MIN_DAILY_LIMIT_MINUTES,
+                maxNormalMinutes = MAX_DAILY_LIMIT_MINUTES
+            )
+            prefs[Keys.DAILY_GOAL_MINUTES] = clamped
         }
     }
 
@@ -432,7 +590,212 @@ class IslePreferences(
     }
 
     suspend fun setDesignStyle(style: DesignStyle) {
-        dataStore.edit { it[Keys.DESIGN_STYLE] = style.name }
+        dataStore.edit { prefs ->
+            val currentState = readDisciplineStateFromPrefs(prefs)
+            val resolved = DisciplinePolicy.resolveDesignStyleChange(style, currentState)
+            prefs[Keys.DESIGN_STYLE] = resolved.name
+        }
+    }
+
+    // ---- Discipline Mode & Obsession Mode atomic state transitions ----
+
+    private fun readDisciplineStateFromPrefs(prefs: Preferences): DisciplineModeState {
+        val prevRaw = prefs[Keys.OBSESSION_PREVIOUS_DESIGN_STYLE] ?: ""
+        val prevStyle = prevRaw.takeIf { it.isNotBlank() }
+            ?.let { raw -> DesignStyle.entries.firstOrNull { it.name == raw } }
+        val disciplineOn = prefs[Keys.DISCIPLINE_MODE_ENABLED] ?: false
+        val obsessionOn = disciplineOn && (prefs[Keys.OBSESSION_MODE_ENABLED] ?: false)
+        return DisciplineModeState(
+            disciplineEnabled = disciplineOn,
+            obsessionEnabled = obsessionOn,
+            previousDesignStyle = prevStyle,
+            dailyLimitLockedDateIso = prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] ?: "",
+            startedAtMs = if (disciplineOn) (prefs[Keys.DISCIPLINE_STARTED_AT_MS] ?: 0L).coerceAtLeast(0L) else 0L,
+            obsessionStartedAtMs = if (obsessionOn) (prefs[Keys.OBSESSION_STARTED_AT_MS] ?: 0L).coerceAtLeast(0L) else 0L
+        )
+    }
+
+    suspend fun setDisciplineModeEnabled(
+        enabled: Boolean,
+        nowWallMs: Long = System.currentTimeMillis()
+    ): DisciplineModeState {
+        var resultingState = DisciplineModeState()
+        dataStore.edit { prefs ->
+            val currentState = readDisciplineStateFromPrefs(prefs)
+            val currentStyle = parseEnum(prefs[Keys.DESIGN_STYLE], DesignStyle.CLASSIC)
+            if (enabled) {
+                val next = DisciplinePolicy.enableDiscipline(currentState, nowWallMs = nowWallMs)
+                prefs[Keys.DISCIPLINE_MODE_ENABLED] = next.disciplineEnabled
+                prefs[Keys.DISCIPLINE_STARTED_AT_MS] = next.startedAtMs
+                if (!currentState.disciplineEnabled) {
+                    // Fresh Discipline commitment starts with a clean slate of records.
+                    prefs[Keys.DISCIPLINE_FOCUS_SESSIONS_JSON] = ""
+                    prefs[Keys.OBSESSION_STARTED_AT_MS] = 0L
+                }
+                resultingState = next
+            } else {
+                val (next, restoredStyle) = DisciplinePolicy.disableDiscipline(currentState, currentStyle)
+                prefs[Keys.DISCIPLINE_MODE_ENABLED] = false
+                prefs[Keys.OBSESSION_MODE_ENABLED] = false
+                prefs[Keys.OBSESSION_PREVIOUS_DESIGN_STYLE] = ""
+                prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] = ""
+                prefs[Keys.DISCIPLINE_STARTED_AT_MS] = 0L
+                prefs[Keys.OBSESSION_STARTED_AT_MS] = 0L
+                prefs[Keys.DISCIPLINE_FOCUS_SESSIONS_JSON] = ""
+                prefs[Keys.DESIGN_STYLE] = restoredStyle.name
+                resultingState = next
+            }
+        }
+        return resultingState
+    }
+
+    suspend fun activateObsessionMode(
+        grayscale: GrayscaleVerification,
+        nowWallMs: Long = System.currentTimeMillis()
+    ): ObsessionActivationResult {
+        var outcome: ObsessionActivationResult = ObsessionActivationResult.FailedRequiresDiscipline
+        dataStore.edit { prefs ->
+            val currentState = readDisciplineStateFromPrefs(prefs)
+            val currentStyle = parseEnum(prefs[Keys.DESIGN_STYLE], DesignStyle.CLASSIC)
+            val result = DisciplinePolicy.activateObsession(
+                current = currentState,
+                currentStyle = currentStyle,
+                grayscale = grayscale,
+                nowWallMs = nowWallMs
+            )
+            outcome = result
+            if (result is ObsessionActivationResult.Activated) {
+                prefs[Keys.DISCIPLINE_MODE_ENABLED] = true
+                prefs[Keys.OBSESSION_MODE_ENABLED] = true
+                prefs[Keys.OBSESSION_PREVIOUS_DESIGN_STYLE] = result.state.previousDesignStyle?.name ?: ""
+                prefs[Keys.OBSESSION_STARTED_AT_MS] = result.state.obsessionStartedAtMs
+                prefs[Keys.DESIGN_STYLE] = result.appliedStyle.name
+            }
+        }
+        return outcome
+    }
+
+    suspend fun deactivateObsessionMode(): DisciplineModeState {
+        var resultingState = DisciplineModeState()
+        dataStore.edit { prefs ->
+            val currentState = readDisciplineStateFromPrefs(prefs)
+            val currentStyle = parseEnum(prefs[Keys.DESIGN_STYLE], DesignStyle.CLASSIC)
+            val (next, restoredStyle) = DisciplinePolicy.deactivateObsession(currentState, currentStyle)
+            prefs[Keys.OBSESSION_MODE_ENABLED] = false
+            prefs[Keys.OBSESSION_PREVIOUS_DESIGN_STYLE] = ""
+            prefs[Keys.OBSESSION_STARTED_AT_MS] = 0L
+            prefs[Keys.DESIGN_STYLE] = restoredStyle.name
+            resultingState = next
+        }
+        return resultingState
+    }
+
+    suspend fun reconcileDisciplineAndObsession(
+        grayscale: GrayscaleVerification,
+        todayDateIso: String
+    ): DisciplineReconcileResult {
+        var outcome = DisciplineReconcileResult(
+            state = DisciplineModeState(),
+            resolvedStyle = DesignStyle.CLASSIC
+        )
+        dataStore.edit { prefs ->
+            val currentState = readDisciplineStateFromPrefs(prefs)
+            val currentStyle = parseEnum(prefs[Keys.DESIGN_STYLE], DesignStyle.CLASSIC)
+            val result = DisciplinePolicy.reconcile(
+                state = currentState,
+                currentStyle = currentStyle,
+                grayscale = grayscale,
+                todayDateIso = todayDateIso
+            )
+            outcome = result
+            if (result.changed) {
+                prefs[Keys.DISCIPLINE_MODE_ENABLED] = result.state.disciplineEnabled
+                prefs[Keys.OBSESSION_MODE_ENABLED] = result.state.obsessionEnabled
+                prefs[Keys.OBSESSION_PREVIOUS_DESIGN_STYLE] = result.state.previousDesignStyle?.name ?: ""
+                prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] = result.state.dailyLimitLockedDateIso
+                prefs[Keys.DISCIPLINE_STARTED_AT_MS] = result.state.startedAtMs
+                prefs[Keys.OBSESSION_STARTED_AT_MS] = result.state.obsessionStartedAtMs
+                if (!result.state.disciplineEnabled) {
+                    prefs[Keys.DISCIPLINE_FOCUS_SESSIONS_JSON] = ""
+                }
+                prefs[Keys.DESIGN_STYLE] = result.resolvedStyle.name
+            } else if (result.state.disciplineEnabled && result.state.startedAtMs <= 0L) {
+                val now = System.currentTimeMillis().coerceAtLeast(1L)
+                prefs[Keys.DISCIPLINE_STARTED_AT_MS] = now
+                outcome = result.copy(state = result.state.copy(startedAtMs = now))
+            }
+        }
+        return outcome
+    }
+
+    suspend fun appendDisciplineFocusSession(record: DisciplineFocusSessionRecord) {
+        dataStore.edit { prefs ->
+            if (prefs[Keys.DISCIPLINE_MODE_ENABLED] != true) return@edit
+            val current = decodeDisciplineFocusSessions(prefs[Keys.DISCIPLINE_FOCUS_SESSIONS_JSON])
+            val updated = (listOf(record) + current).take(MAX_DISCIPLINE_FOCUS_RECORDS)
+            prefs[Keys.DISCIPLINE_FOCUS_SESSIONS_JSON] = encodeDisciplineFocusSessions(updated)
+        }
+    }
+
+    suspend fun latchDisciplineDailyLimitReached(todayDateIso: String) {
+        if (todayDateIso.isBlank()) return
+        dataStore.edit { prefs ->
+            if (prefs[Keys.DISCIPLINE_MODE_ENABLED] == true) {
+                prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] = todayDateIso
+            }
+        }
+    }
+
+    suspend fun clearDisciplineDailyLimitLatch() {
+        dataStore.edit { prefs ->
+            prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] = ""
+        }
+    }
+
+    suspend fun clearDisciplineDailyLimitLatchIfStale(todayDateIso: String) {
+        dataStore.edit { prefs ->
+            val stored = prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] ?: ""
+            if (stored.isNotBlank() && stored != todayDateIso) {
+                prefs[Keys.DISCIPLINE_DAILY_LIMIT_LATCH_DATE] = ""
+            }
+        }
+    }
+
+    private fun encodeDisciplineFocusSessions(records: List<DisciplineFocusSessionRecord>): String {
+        val array = JSONArray()
+        records.forEach { r ->
+            array.put(
+                JSONObject().apply {
+                    put("id", r.id)
+                    put("sessionName", r.sessionName)
+                    put("startedAtMs", r.startedAtMs)
+                    put("endedAtMs", r.endedAtMs)
+                    put("durationSeconds", r.durationSeconds)
+                }
+            )
+        }
+        return array.toString()
+    }
+
+    private fun decodeDisciplineFocusSessions(raw: String?): List<DisciplineFocusSessionRecord> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    add(
+                        DisciplineFocusSessionRecord(
+                            id = obj.optLong("id", 0L),
+                            sessionName = obj.optString("sessionName", ""),
+                            startedAtMs = obj.optLong("startedAtMs", 0L),
+                            endedAtMs = obj.optLong("endedAtMs", 0L),
+                            durationSeconds = obj.optInt("durationSeconds", 0)
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -788,8 +1151,21 @@ class IslePreferences(
     }
 
     // Focused Content setters
-    suspend fun setFocusedYoutubeEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.FOCUSED_YT_ENABLED] = enabled }
+    // Timers stay ARMED (endAtMs = 0L, remainingMs = 0L, exhausted = false) until restricted
+    // content is actually watched while the category is enabled, pause automatically whenever the
+    // user stops watching, and resume automatically when they watch again until time runs out.
+    suspend fun setFocusedYoutubeEnabled(
+        enabled: Boolean,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            prefs[Keys.FOCUSED_YT_ENABLED] = enabled
+            prefs[Keys.FOCUSED_YT_END_AT_MS] = 0L
+            prefs[Keys.FOCUSED_YT_REMAINING_MS] = 0L
+            prefs[Keys.FOCUSED_YT_TIMER_EXHAUSTED] = false
+            prefs[Keys.FOCUSED_YT_TIMER_DATE_ISO] = todayIso
+        }
     }
 
     suspend fun setFocusedYoutubeBlockShorts(enabled: Boolean) {
@@ -800,37 +1176,421 @@ class IslePreferences(
         dataStore.edit { it[Keys.FOCUSED_YT_APPROVED_ONLY] = enabled }
     }
 
-    suspend fun setFocusedSocialEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.FOCUSED_SOCIAL_ENABLED] = enabled }
-    }
-
-    suspend fun setFocusedInstagramBlockReels(enabled: Boolean) {
-        dataStore.edit {
-            it[Keys.FOCUSED_IG_REELS] = enabled
-            if (enabled) it[Keys.FOCUSED_SOCIAL_ENABLED] = true
+    suspend fun setFocusedSocialEnabled(
+        enabled: Boolean,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            prefs[Keys.FOCUSED_SOCIAL_ENABLED] = enabled
+            prefs[Keys.FOCUSED_SOCIAL_END_AT_MS] = 0L
+            prefs[Keys.FOCUSED_SOCIAL_REMAINING_MS] = 0L
+            prefs[Keys.FOCUSED_SOCIAL_TIMER_EXHAUSTED] = false
+            prefs[Keys.FOCUSED_SOCIAL_TIMER_DATE_ISO] = todayIso
         }
     }
 
-    suspend fun setFocusedFacebookBlockReels(enabled: Boolean) {
-        dataStore.edit {
-            it[Keys.FOCUSED_FB_REELS] = enabled
-            if (enabled) it[Keys.FOCUSED_SOCIAL_ENABLED] = true
+    suspend fun setFocusedInstagramBlockReels(
+        enabled: Boolean,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            val wasSocialEnabled = prefs[Keys.FOCUSED_SOCIAL_ENABLED] ?: false
+            prefs[Keys.FOCUSED_IG_REELS] = enabled
+            if (enabled) {
+                prefs[Keys.FOCUSED_SOCIAL_ENABLED] = true
+                if (!wasSocialEnabled) {
+                    prefs[Keys.FOCUSED_SOCIAL_END_AT_MS] = 0L
+                    prefs[Keys.FOCUSED_SOCIAL_REMAINING_MS] = 0L
+                    prefs[Keys.FOCUSED_SOCIAL_TIMER_EXHAUSTED] = false
+                    prefs[Keys.FOCUSED_SOCIAL_TIMER_DATE_ISO] = todayIso
+                }
+            }
         }
     }
 
-    suspend fun setFocusedSnapchatBlockSpotlight(enabled: Boolean) {
-        dataStore.edit {
-            it[Keys.FOCUSED_SC_SPOTLIGHT] = enabled
-            if (enabled) it[Keys.FOCUSED_SOCIAL_ENABLED] = true
+    suspend fun setFocusedFacebookBlockReels(
+        enabled: Boolean,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            val wasSocialEnabled = prefs[Keys.FOCUSED_SOCIAL_ENABLED] ?: false
+            prefs[Keys.FOCUSED_FB_REELS] = enabled
+            if (enabled) {
+                prefs[Keys.FOCUSED_SOCIAL_ENABLED] = true
+                if (!wasSocialEnabled) {
+                    prefs[Keys.FOCUSED_SOCIAL_END_AT_MS] = 0L
+                    prefs[Keys.FOCUSED_SOCIAL_REMAINING_MS] = 0L
+                    prefs[Keys.FOCUSED_SOCIAL_TIMER_EXHAUSTED] = false
+                    prefs[Keys.FOCUSED_SOCIAL_TIMER_DATE_ISO] = todayIso
+                }
+            }
         }
     }
 
-    suspend fun setFocusedBrowserEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.FOCUSED_BROWSER_ENABLED] = enabled }
+    suspend fun setFocusedSnapchatBlockSpotlight(
+        enabled: Boolean,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            val wasSocialEnabled = prefs[Keys.FOCUSED_SOCIAL_ENABLED] ?: false
+            prefs[Keys.FOCUSED_SC_SPOTLIGHT] = enabled
+            if (enabled) {
+                prefs[Keys.FOCUSED_SOCIAL_ENABLED] = true
+                if (!wasSocialEnabled) {
+                    prefs[Keys.FOCUSED_SOCIAL_END_AT_MS] = 0L
+                    prefs[Keys.FOCUSED_SOCIAL_REMAINING_MS] = 0L
+                    prefs[Keys.FOCUSED_SOCIAL_TIMER_EXHAUSTED] = false
+                    prefs[Keys.FOCUSED_SOCIAL_TIMER_DATE_ISO] = todayIso
+                }
+            }
+        }
+    }
+
+    suspend fun setFocusedBrowserEnabled(
+        enabled: Boolean,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            prefs[Keys.FOCUSED_BROWSER_ENABLED] = enabled
+            prefs[Keys.FOCUSED_BROWSER_END_AT_MS] = 0L
+            prefs[Keys.FOCUSED_BROWSER_REMAINING_MS] = 0L
+            prefs[Keys.FOCUSED_BROWSER_TIMER_EXHAUSTED] = false
+            prefs[Keys.FOCUSED_BROWSER_TIMER_DATE_ISO] = todayIso
+        }
     }
 
     suspend fun setFocusedBrowserMode(mode: BrowserFilterMode) {
         dataStore.edit { it[Keys.FOCUSED_BROWSER_MODE] = mode.name }
+    }
+
+    /**
+     * Configures the optional watch-allowance timer duration (max 3 hours = 180 min) for [category].
+     * Always resets the timer to ARMED (`endAtMs = 0L`, `remainingMs = 0L`, `exhausted = false`)
+     * for today so it auto-activates only when the user actually starts watching restricted content.
+     */
+    suspend fun setFocusedCategoryTimerMinutes(
+        category: FocusedContentCategory,
+        minutes: Int,
+        nowWallMs: Long = System.currentTimeMillis()
+    ) {
+        val clamped = FocusedContentSettings.clampTimerMinutes(minutes)
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            val keys = focusedCategoryKeys(category)
+            prefs[keys.timerKey] = clamped
+            prefs[keys.endKey] = 0L
+            prefs[keys.remainingKey] = 0L
+            prefs[keys.exhaustedKey] = false
+            prefs[keys.dateIsoKey] = todayIso
+        }
+    }
+
+    /**
+     * Resets each Focused Content category's watch-allowance timer back to ARMED (`endAtMs = 0L`,
+     * `remainingMs = 0L`, `exhausted = false`) whenever local calendar midnight (12:00 AM) has
+     * crossed since that category's timer state was last updated. Preserves custom `timerMinutes`,
+     * category enablement, and filtering rules. Returns true if any category changed.
+     */
+    suspend fun resetFocusedTimersForNewDayIfDue(
+        nowWallMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        var changed = false
+        dataStore.edit { prefs ->
+            for (category in FocusedContentCategory.entries) {
+                if (resetCategoryIfNewDayInPrefs(prefs, category, nowWallMs)) {
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+
+    /**
+     * Atomically starts (from ARMED) or resumes (from PAUSED) [category]'s watch-allowance timer
+     * if and only if the category is currently enabled, has a configured timer > 0, is not already
+     * running, and has not already been exhausted. Automatically resets across 12:00 AM midnight
+     * first so a new day always grants the user's full custom watch allowance.
+     */
+    suspend fun startFocusedCategoryTimerIfArmed(
+        category: FocusedContentCategory,
+        nowWallMs: Long = System.currentTimeMillis()
+    ): Long {
+        var startedEndAtMs = 0L
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            resetCategoryIfNewDayInPrefs(prefs, category, nowWallMs)
+            val keys = focusedCategoryKeys(category)
+            val isEnabled = prefs[keys.enabledKey] ?: false
+            val timerMinutes = FocusedContentSettings.clampTimerMinutes(prefs[keys.timerKey] ?: 0)
+            val budgetMs = timerMinutes * 60_000L
+            val currentEndAt = prefs[keys.endKey] ?: 0L
+            val savedRemaining = (prefs[keys.remainingKey] ?: 0L).coerceAtLeast(0L)
+            val isExhausted = prefs[keys.exhaustedKey] ?: false
+
+            if (isEnabled && budgetMs > 0L && currentEndAt <= 0L && !isExhausted) {
+                val durationToRunMs = if (savedRemaining in 1L until budgetMs) {
+                    savedRemaining
+                } else {
+                    budgetMs
+                }
+                val endAt = nowWallMs + durationToRunMs
+                prefs[keys.endKey] = endAt
+                prefs[keys.remainingKey] = durationToRunMs
+                prefs[keys.exhaustedKey] = false
+                prefs[keys.dateIsoKey] = todayIso
+                startedEndAtMs = endAt
+            }
+        }
+        return startedEndAtMs
+    }
+
+    /**
+     * Atomically pauses [category]'s currently running watch-allowance timer when the user stops
+     * watching restricted content, saving the exact remaining allowance in `remainingMs` (or
+     * marking EXHAUSTED if remaining time reached 0). When [remainingOverrideMs] is supplied from
+     * the monotonic runtime tracker, it is persisted directly without wall-clock drift.
+     */
+    suspend fun pauseFocusedCategoryTimerIfRunning(
+        category: FocusedContentCategory,
+        nowWallMs: Long = System.currentTimeMillis(),
+        remainingOverrideMs: Long? = null
+    ): Boolean {
+        var changed = false
+        dataStore.edit { prefs ->
+            changed = pauseFocusedCategoryInPrefs(prefs, category, nowWallMs, remainingOverrideMs)
+        }
+        return changed
+    }
+
+    /**
+     * Atomically pauses all currently running watch-allowance timers (optionally excluding
+     * [exceptCategory]) at [nowWallMs]. Returns true if any category state changed.
+     */
+    suspend fun pauseAllRunningFocusedTimers(
+        nowWallMs: Long = System.currentTimeMillis(),
+        exceptCategory: FocusedContentCategory? = null,
+        remainingOverrides: Map<FocusedContentCategory, Long> = emptyMap()
+    ): Boolean {
+        var changed = false
+        dataStore.edit { prefs ->
+            for (category in FocusedContentCategory.entries) {
+                if (category != exceptCategory) {
+                    if (pauseFocusedCategoryInPrefs(
+                            prefs = prefs,
+                            category = category,
+                            nowWallMs = nowWallMs,
+                            remainingOverrideMs = remainingOverrides[category]
+                        )
+                    ) {
+                        changed = true
+                    }
+                }
+            }
+        }
+        return changed
+    }
+
+    /**
+     * Re-anchors currently running category `endAtMs` values to match true monotonic remaining time
+     * after system wall-clock or timezone changes, preventing premature expiry or extra watch time.
+     */
+    suspend fun reanchorRunningFocusedTimers(
+        remainingByCategory: Map<FocusedContentCategory, Long>,
+        nowWallMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (remainingByCategory.isEmpty()) return false
+        var changed = false
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            for ((category, trueRemainingMs) in remainingByCategory) {
+                if (resetCategoryIfNewDayInPrefs(prefs, category, nowWallMs)) {
+                    changed = true
+                    continue
+                }
+                val keys = focusedCategoryKeys(category)
+                val enabled = prefs[keys.enabledKey] ?: false
+                val budgetMs = FocusedContentSettings.clampTimerMinutes(prefs[keys.timerKey] ?: 0) * 60_000L
+                val currentEndAt = prefs[keys.endKey] ?: 0L
+                if (enabled && budgetMs > 0L && currentEndAt > 0L) {
+                    val safeRem = trueRemainingMs.coerceIn(0L, budgetMs)
+                    if (safeRem <= 0L) {
+                        prefs[keys.endKey] = 0L
+                        prefs[keys.remainingKey] = 0L
+                        prefs[keys.exhaustedKey] = true
+                    } else {
+                        prefs[keys.endKey] = nowWallMs + safeRem
+                        prefs[keys.remainingKey] = safeRem
+                        prefs[keys.exhaustedKey] = false
+                    }
+                    prefs[keys.dateIsoKey] = todayIso
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+
+    private fun resetCategoryIfNewDayInPrefs(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        category: FocusedContentCategory,
+        nowWallMs: Long
+    ): Boolean {
+        val keys = focusedCategoryKeys(category)
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        val storedDate = (prefs[keys.dateIsoKey] ?: "").trim()
+        if (storedDate == todayIso) return false
+        if (storedDate.isNotEmpty()) {
+            prefs[keys.endKey] = 0L
+            prefs[keys.remainingKey] = 0L
+            prefs[keys.exhaustedKey] = false
+            prefs[keys.dateIsoKey] = todayIso
+            return true
+        }
+        // Upgrade migration for pre-dateIso state: reset if endAt was from a previous day, else stamp today.
+        val endAt = (prefs[keys.endKey] ?: 0L).coerceAtLeast(0L)
+        val remaining = (prefs[keys.remainingKey] ?: 0L).coerceAtLeast(0L)
+        val exhausted = prefs[keys.exhaustedKey] ?: false
+        val enabled = prefs[keys.enabledKey] ?: false
+        val timerMinutes = FocusedContentSettings.clampTimerMinutes(prefs[keys.timerKey] ?: 0)
+        if (endAt > 0L && endAt <= nowWallMs && FocusedContentSettings.localDateIsoAt(endAt) != todayIso) {
+            prefs[keys.endKey] = 0L
+            prefs[keys.remainingKey] = 0L
+            prefs[keys.exhaustedKey] = false
+            prefs[keys.dateIsoKey] = todayIso
+            return true
+        }
+        if (enabled || timerMinutes > 0 || endAt > 0L || remaining > 0L || exhausted) {
+            prefs[keys.dateIsoKey] = todayIso
+            return true
+        }
+        return false
+    }
+
+    private fun pauseFocusedCategoryInPrefs(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        category: FocusedContentCategory,
+        nowWallMs: Long,
+        remainingOverrideMs: Long? = null
+    ): Boolean {
+        val keys = focusedCategoryKeys(category)
+        val storedDate = (prefs[keys.dateIsoKey] ?: "").trim()
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        if (storedDate.isNotEmpty() && storedDate != todayIso) {
+            return resetCategoryIfNewDayInPrefs(prefs, category, nowWallMs)
+        }
+        val currentEndAt = prefs[keys.endKey] ?: 0L
+        val isEnabled = prefs[keys.enabledKey] ?: false
+        val budgetMs = FocusedContentSettings.clampTimerMinutes(prefs[keys.timerKey] ?: 0) * 60_000L
+        if (currentEndAt <= 0L && remainingOverrideMs == null) return false
+        if (currentEndAt <= 0L && !isEnabled) return false
+        if (!isEnabled || budgetMs <= 0L) {
+            if (currentEndAt <= 0L && (prefs[keys.remainingKey] ?: 0L) == 0L && (prefs[keys.exhaustedKey] != true)) {
+                return false
+            }
+            prefs[keys.endKey] = 0L
+            prefs[keys.remainingKey] = 0L
+            prefs[keys.exhaustedKey] = false
+            prefs[keys.dateIsoKey] = todayIso
+            return true
+        }
+        val remaining = (remainingOverrideMs ?: (currentEndAt - nowWallMs)).coerceIn(0L, budgetMs)
+        prefs[keys.endKey] = 0L
+        if (remaining <= 0L) {
+            prefs[keys.remainingKey] = 0L
+            prefs[keys.exhaustedKey] = true
+        } else {
+            prefs[keys.remainingKey] = remaining
+            prefs[keys.exhaustedKey] = false
+        }
+        prefs[keys.dateIsoKey] = todayIso
+        return true
+    }
+
+    private data class FocusedCategoryPrefKeys(
+        val enabledKey: Preferences.Key<Boolean>,
+        val timerKey: Preferences.Key<Int>,
+        val endKey: Preferences.Key<Long>,
+        val remainingKey: Preferences.Key<Long>,
+        val exhaustedKey: Preferences.Key<Boolean>,
+        val dateIsoKey: Preferences.Key<String>
+    )
+
+    private fun focusedCategoryKeys(category: FocusedContentCategory): FocusedCategoryPrefKeys =
+        when (category) {
+            FocusedContentCategory.YOUTUBE -> FocusedCategoryPrefKeys(
+                enabledKey = Keys.FOCUSED_YT_ENABLED,
+                timerKey = Keys.FOCUSED_YT_TIMER_MINUTES,
+                endKey = Keys.FOCUSED_YT_END_AT_MS,
+                remainingKey = Keys.FOCUSED_YT_REMAINING_MS,
+                exhaustedKey = Keys.FOCUSED_YT_TIMER_EXHAUSTED,
+                dateIsoKey = Keys.FOCUSED_YT_TIMER_DATE_ISO
+            )
+            FocusedContentCategory.SOCIAL -> FocusedCategoryPrefKeys(
+                enabledKey = Keys.FOCUSED_SOCIAL_ENABLED,
+                timerKey = Keys.FOCUSED_SOCIAL_TIMER_MINUTES,
+                endKey = Keys.FOCUSED_SOCIAL_END_AT_MS,
+                remainingKey = Keys.FOCUSED_SOCIAL_REMAINING_MS,
+                exhaustedKey = Keys.FOCUSED_SOCIAL_TIMER_EXHAUSTED,
+                dateIsoKey = Keys.FOCUSED_SOCIAL_TIMER_DATE_ISO
+            )
+            FocusedContentCategory.BROWSER -> FocusedCategoryPrefKeys(
+                enabledKey = Keys.FOCUSED_BROWSER_ENABLED,
+                timerKey = Keys.FOCUSED_BROWSER_TIMER_MINUTES,
+                endKey = Keys.FOCUSED_BROWSER_END_AT_MS,
+                remainingKey = Keys.FOCUSED_BROWSER_REMAINING_MS,
+                exhaustedKey = Keys.FOCUSED_BROWSER_TIMER_EXHAUSTED,
+                dateIsoKey = Keys.FOCUSED_BROWSER_TIMER_DATE_ISO
+            )
+        }
+
+    /**
+     * Atomically transitions any elapsed same-day watch-allowance timer to EXHAUSTED (`endAtMs = 0L`,
+     * `remainingMs = 0L`, `exhausted = true`) while keeping its Focused Content category ENABLED
+     * so enforcement takes over immediately. Resets across 12:00 AM midnight first so a new day
+     * never gets marked exhausted by yesterday's timer. Returns true if any category state changed.
+     */
+    suspend fun expireElapsedFocusedTimers(
+        nowWallMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        var changed = false
+        val todayIso = FocusedContentSettings.localDateIsoAt(nowWallMs)
+        dataStore.edit { prefs ->
+            for (category in FocusedContentCategory.entries) {
+                val keys = focusedCategoryKeys(category)
+                val storedDate = (prefs[keys.dateIsoKey] ?: "").trim()
+                if (storedDate.isNotEmpty() && storedDate != todayIso) {
+                    if (resetCategoryIfNewDayInPrefs(prefs, category, nowWallMs)) {
+                        changed = true
+                    }
+                    continue
+                }
+                val enabled = prefs[keys.enabledKey] ?: false
+                val endAt = prefs[keys.endKey] ?: 0L
+                val remaining = prefs[keys.remainingKey] ?: 0L
+                val exhausted = prefs[keys.exhaustedKey] ?: false
+                if (enabled && endAt in 1L..nowWallMs) {
+                    prefs[keys.endKey] = 0L
+                    prefs[keys.remainingKey] = 0L
+                    prefs[keys.exhaustedKey] = true
+                    prefs[keys.dateIsoKey] = todayIso
+                    changed = true
+                } else if (!enabled && (endAt > 0L || remaining > 0L || exhausted)) {
+                    prefs[keys.endKey] = 0L
+                    prefs[keys.remainingKey] = 0L
+                    prefs[keys.exhaustedKey] = false
+                    prefs[keys.dateIsoKey] = todayIso
+                    changed = true
+                } else if (storedDate.isEmpty() && resetCategoryIfNewDayInPrefs(prefs, category, nowWallMs)) {
+                    changed = true
+                }
+            }
+        }
+        return changed
     }
 
     suspend fun setFocusedAccessibilityExplained(explained: Boolean) {
@@ -934,7 +1694,8 @@ class IslePreferences(
             prefs[Keys.BANKED_ENERGY] = bankedEnergy.coerceAtLeast(0)
             prefs[Keys.COINS] = coins.coerceAtLeast(0)
             prefs[Keys.ISLAND_EXPANSION_RING] = islandExpansionRing.coerceIn(0, IslandEconomy.MAX_EXPANSION_RING)
-            prefs[Keys.DESIGN_STYLE] = designStyle.name
+            val activeDiscipline = readDisciplineStateFromPrefs(prefs)
+            prefs[Keys.DESIGN_STYLE] = DisciplinePolicy.resolveDesignStyleChange(designStyle, activeDiscipline).name
             prefs[Keys.THEME_MODE] = themeMode.name
             prefs[Keys.COLOR_THEME_PRESET] = colorThemePreset.name
             prefs[Keys.ACCENT_OPTION] = accentOption.name
@@ -1014,5 +1775,6 @@ class IslePreferences(
         const val MIN_DAILY_LIMIT_MINUTES = 15
         const val MAX_DAILY_LIMIT_MINUTES = 1440
         const val MAX_FOCUS_TIMER_MINUTES = 360
+        const val MAX_DISCIPLINE_FOCUS_RECORDS = 500
     }
 }

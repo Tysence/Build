@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
@@ -34,7 +36,9 @@ import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.Check
@@ -59,7 +63,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.discipline.DisciplineEnforcementLevel
+import com.example.domain.discipline.DisciplinePolicy
+import com.example.domain.discipline.DisciplineUiState
 import com.example.ui.IsleUiState
+import com.example.ui.screens.discipline.DisciplineDisableBlockedDialog
+import com.example.ui.screens.discipline.DisciplineDisableConfirmDialog
+import com.example.ui.screens.discipline.DisciplineEnableBlockedDialog
+import com.example.ui.screens.discipline.DisciplineEnableConfirmDialog
+import com.example.ui.screens.discipline.DisciplineVacationBlockedDialog
 import com.example.ui.components.AccentColorPickerSheet
 import com.example.ui.components.BuildAppIconMark
 import com.example.ui.components.ChoiceItem
@@ -89,6 +101,7 @@ private enum class AppearancePicker {
 @Composable
 fun AppearanceSubpage(
     state: IsleUiState,
+    disciplineState: DisciplineUiState = DisciplineUiState(),
     onBack: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onColorThemeChange: (ColorThemePreset) -> Unit,
@@ -100,12 +113,35 @@ fun AppearanceSubpage(
     onOpenWidgets: () -> Unit,
     onOpenCustomReminder: () -> Unit,
     onReduceMotionChange: (Boolean) -> Unit,
-    onHighGraphicIslandChange: (Boolean) -> Unit
+    onHighGraphicIslandChange: (Boolean) -> Unit,
+    onToggleDisciplineMode: (Boolean) -> Unit = {},
+    onOpenDiscipline: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
     val tokens = LocalIsleDesign.current
     var picker by remember { mutableStateOf(AppearancePicker.NONE) }
+    var showDisciplineEnableConfirm by remember { mutableStateOf(false) }
+    var showDisciplineVacationBlocked by remember { mutableStateOf(false) }
+    var showDisciplineDisableConfirm by remember { mutableStateOf(false) }
+    var showDisciplineEnableBlocked by remember { mutableStateOf(false) }
+    var showDisciplineDisableBlocked by remember { mutableStateOf(false) }
+
+    val handleDisciplineToggle: (Boolean) -> Unit = { desired ->
+        if (desired) {
+            when {
+                disciplineState.isVacationModeActive -> showDisciplineVacationBlocked = true
+                !DisciplinePolicy.canEnableDiscipline(disciplineState.dailyLimitMinutes) -> showDisciplineEnableBlocked = true
+                else -> showDisciplineEnableConfirm = true
+            }
+        } else {
+            if (!disciplineState.canDisableDiscipline) {
+                showDisciplineDisableBlocked = true
+            } else {
+                showDisciplineDisableConfirm = true
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -240,6 +276,53 @@ fun AppearanceSubpage(
                 )
             }
 
+            // DISCIPLINE MODE (Obsession Mode is accessible exclusively inside Discipline Status & Controls)
+            SettingsSectionLabel(text = stringResource(R.string.discipline_mode_section_title))
+
+            SettingsSectionCard {
+                SettingsActionRow(
+                    icon = Icons.Outlined.Shield,
+                    title = stringResource(R.string.discipline_mode_title),
+                    subtitle = stringResource(R.string.discipline_mode_desc),
+                    onClick = { handleDisciplineToggle(!disciplineState.disciplineEnabled) },
+                    trailing = {
+                        ExpressCookieSwitch(
+                            checked = disciplineState.disciplineEnabled,
+                            onCheckedChange = handleDisciplineToggle,
+                            testTag = "switch_discipline_mode"
+                        )
+                    },
+                    modifier = Modifier.testTag("appearance_row_discipline_mode")
+                )
+
+                AnimatedVisibility(
+                    visible = disciplineState.disciplineEnabled,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SettingsGroupDivider()
+
+                        val dashboardSubtitle = when {
+                            disciplineState.obsessionEnabled ->
+                                stringResource(R.string.discipline_dashboard_row_subtitle_obsession)
+                            disciplineState.enforcementLevel == DisciplineEnforcementLevel.PARTIAL_PERMISSIONS_MISSING ->
+                                stringResource(R.string.discipline_dashboard_row_subtitle_permissions)
+                            else ->
+                                stringResource(R.string.discipline_dashboard_row_subtitle_active)
+                        }
+
+                        SettingsActionRow(
+                            icon = Icons.Outlined.Tune,
+                            title = stringResource(R.string.discipline_dashboard_row_title),
+                            subtitle = dashboardSubtitle,
+                            onClick = onOpenDiscipline,
+                            modifier = Modifier.testTag("appearance_row_discipline_dashboard")
+                        )
+                    }
+                }
+            }
+
             SettingsSectionLabel(text = stringResource(R.string.appearance_widgets_title))
 
             SettingsSectionCard {
@@ -366,6 +449,46 @@ fun AppearanceSubpage(
             },
             onSelectColorArgb = onCustomAccentColorChange,
             onDismiss = { picker = AppearancePicker.NONE }
+        )
+    }
+
+    if (showDisciplineVacationBlocked) {
+        DisciplineVacationBlockedDialog(
+            onDismiss = { showDisciplineVacationBlocked = false }
+        )
+    }
+
+    if (showDisciplineEnableBlocked) {
+        DisciplineEnableBlockedDialog(
+            currentLimitMinutes = disciplineState.dailyLimitMinutes,
+            onDismiss = { showDisciplineEnableBlocked = false }
+        )
+    }
+
+    if (showDisciplineEnableConfirm) {
+        DisciplineEnableConfirmDialog(
+            onConfirm = {
+                showDisciplineEnableConfirm = false
+                onToggleDisciplineMode(true)
+            },
+            onDismiss = { showDisciplineEnableConfirm = false }
+        )
+    }
+
+    if (showDisciplineDisableBlocked) {
+        DisciplineDisableBlockedDialog(
+            usedPercent = disciplineState.dailyUsagePercent,
+            onDismiss = { showDisciplineDisableBlocked = false }
+        )
+    }
+
+    if (showDisciplineDisableConfirm) {
+        DisciplineDisableConfirmDialog(
+            onConfirm = {
+                showDisciplineDisableConfirm = false
+                onToggleDisciplineMode(false)
+            },
+            onDismiss = { showDisciplineDisableConfirm = false }
         )
     }
 }

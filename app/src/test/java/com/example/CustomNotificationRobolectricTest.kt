@@ -192,7 +192,7 @@ class CustomNotificationRobolectricTest {
 
         val migratedDb = Room.databaseBuilder(app, IsleDatabase::class.java, dbFile.absolutePath)
             .openHelperFactory(FrameworkSQLiteOpenHelperFactory())
-            .addMigrations(IsleDatabase.MIGRATION_8_9, IsleDatabase.MIGRATION_9_10)
+            .addMigrations(IsleDatabase.MIGRATION_8_9, IsleDatabase.MIGRATION_9_10, IsleDatabase.MIGRATION_10_11)
             .allowMainThreadQueries()
             .build()
 
@@ -470,5 +470,104 @@ class CustomNotificationRobolectricTest {
         val resultIncluded = repo.syncTodayAndRollover()
         assertEquals(90, resultIncluded.todayMinutes)
         assertEquals(1, shadowOf(nm).allNotifications.size)
+    }
+
+    @Test
+    fun screenTimeOnce_autoDisablesCancelsWorkerAndCanBeRearmed_andWeekdaysFiltersDays() = runBlocking {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val dao = db.isleDao()
+        val wm = WorkManager.getInstance(app)
+        val prefs = IslePreferences(app)
+        val backupDir = File(app.cacheDir, "notif_repeat_backups").apply { mkdirs() }
+        val repo = IsleRepository.createForTest(
+            context = app,
+            database = db,
+            preferences = prefs,
+            backupDirOverride = backupDir,
+            hasUsagePermissionOverride = { false }
+        )
+
+        val onceId = repo.saveCustomNotification(
+            title = "Once 30m",
+            message = "Single reminder",
+            type = CustomNotificationType.SCREEN_TIME_BASED,
+            hourOfDay = 9,
+            minute = 0,
+            repeatMode = NotificationRepeatMode.ONCE,
+            weekdaysMask = 0,
+            thresholdMinutes = 30
+        )
+
+        // Worker enqueued while ONCE rule is active
+        val enqueuedWorks = wm.getWorkInfosForUniqueWork(CustomNotificationScheduler.SCREEN_TIME_WORK_NAME).get()
+        assertTrue(enqueuedWorks.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING })
+
+        // Trigger ONCE rule -> fires once, disables itself, and cancels worker since no other rules remain
+        val firstCount = CustomNotificationScheduler.evaluateScreenTimeNow(
+            context = app,
+            todayScreenTimeMinutes = 40,
+            logicalTodayIso = "2026-04-15",
+            daoOverride = dao
+        )
+        assertEquals(1, firstCount)
+        assertEquals(1, shadowOf(nm).allNotifications.size)
+        assertFalse(dao.getCustomNotificationById(onceId)!!.isEnabled)
+
+        val worksAfterOnceFired = wm.getWorkInfosForUniqueWork(CustomNotificationScheduler.SCREEN_TIME_WORK_NAME).get()
+        assertTrue(worksAfterOnceFired.all { it.state == WorkInfo.State.CANCELLED })
+
+        // Next day without re-enabling -> stays silent
+        val nextDayCount = CustomNotificationScheduler.evaluateScreenTimeNow(
+            context = app,
+            todayScreenTimeMinutes = 50,
+            logicalTodayIso = "2026-04-16",
+            daoOverride = dao
+        )
+        assertEquals(0, nextDayCount)
+
+        // Re-enabling ONCE resets lastTriggeredDateIso and fires again when threshold is met
+        repo.setCustomNotificationEnabled(onceId, true)
+        val rearmedEntity = dao.getCustomNotificationById(onceId)!!
+        assertTrue(rearmedEntity.isEnabled)
+        assertEquals("", rearmedEntity.lastTriggeredDateIso)
+
+        val rearmedCount = CustomNotificationScheduler.evaluateScreenTimeNow(
+            context = app,
+            todayScreenTimeMinutes = 35,
+            logicalTodayIso = "2026-04-16",
+            daoOverride = dao
+        )
+        assertEquals(1, rearmedCount)
+        assertFalse(dao.getCustomNotificationById(onceId)!!.isEnabled)
+
+        // Weekdays rule: Friday only (2026-04-16 is Thursday, 2026-04-17 is Friday)
+        val fridayId = repo.saveCustomNotification(
+            title = "Friday 45m",
+            message = "Friday check-in",
+            type = CustomNotificationType.SCREEN_TIME_BASED,
+            hourOfDay = 9,
+            minute = 0,
+            repeatMode = NotificationRepeatMode.WEEKDAYS,
+            weekdaysMask = CustomNotificationPolicy.BIT_FRIDAY,
+            thresholdMinutes = 45
+        )
+        val thursdayCount = CustomNotificationScheduler.evaluateScreenTimeNow(
+            context = app,
+            todayScreenTimeMinutes = 60,
+            logicalTodayIso = "2026-04-16",
+            daoOverride = dao
+        )
+        assertEquals(0, thursdayCount)
+
+        val fridayCount = CustomNotificationScheduler.evaluateScreenTimeNow(
+            context = app,
+            todayScreenTimeMinutes = 60,
+            logicalTodayIso = "2026-04-17",
+            daoOverride = dao
+        )
+        assertEquals(1, fridayCount)
+        assertTrue(dao.getCustomNotificationById(fridayId)!!.isEnabled)
+        assertEquals("2026-04-17", dao.getCustomNotificationById(fridayId)!!.lastTriggeredDateIso)
     }
 }

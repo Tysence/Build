@@ -31,6 +31,9 @@
             <category android:name="android.intent.category.HOME" />
         </intent>
         <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
         <!-- Explicit least-privilege visibility for Focused Content supported platforms & browsers -->
@@ -324,6 +327,17 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="com.aistudio.isle.ACTION_MIDNIGHT_ROLLOVER" />
+                <action android:name="com.aistudio.isle.ACTION_FOCUSED_MIDNIGHT_RESET" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".data.usage.UsageLifecycleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.USER_UNLOCKED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

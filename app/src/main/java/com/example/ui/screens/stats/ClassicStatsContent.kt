@@ -83,6 +83,7 @@ import com.example.ui.components.premiumVerticalTickTransform
 import com.example.ui.components.rememberPremiumTick
 import com.example.ui.screens.DayDetailSheetContent
 import com.example.ui.screens.MyIslandOverviewCard
+import com.example.ui.screens.discipline.DisciplineReportTopBarButton
 import com.example.ui.theme.IsleCard
 import com.example.ui.theme.LocalIsleDesign
 import java.util.Locale
@@ -120,7 +121,9 @@ fun ClassicStatsContent(
     onOpenIslandTab: () -> Unit,
     onOpenFocusTimer: () -> Unit = {},
     onDeleteFocusSession: (Long) -> Unit,
-    onSubpageActiveChange: (Boolean) -> Unit
+    onSubpageActiveChange: (Boolean) -> Unit,
+    showDisciplineReportButton: Boolean = false,
+    onOpenDisciplineReport: () -> Unit = {}
 ) {
     val tokens = LocalIsleDesign.current
     val cs = MaterialTheme.colorScheme
@@ -286,18 +289,29 @@ fun ClassicStatsContent(
                             .padding(top = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // 1. Left-aligned bold "Statistics" header
-                        Text(
-                            text = stringResource(R.string.stats_title),
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.4).sp
-                            ),
-                            color = cs.onBackground,
+                        // 1. Left-aligned bold "Statistics" header with right-top Discipline Report button when active
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp)
-                        )
+                                .padding(horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stats_title),
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp
+                                ),
+                                color = cs.onBackground,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (showDisciplineReportButton) {
+                                DisciplineReportTopBarButton(
+                                    onClick = onOpenDisciplineReport
+                                )
+                            }
+                        }
 
                         // 2. Deep-navy "My island" hero card
                         MyIslandOverviewCard(

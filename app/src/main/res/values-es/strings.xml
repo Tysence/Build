@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Build</string>
-    <string name="app_version_footer">BUILD v15.6.3</string>
+    <string name="app_version_footer">BUILD v16.5.0</string>
 
     <!-- Navigation -->
     <string name="nav_trend">Tendencia</string>
@@ -222,7 +222,7 @@
     <string name="privacy_stored_body">• Totales diarios, límites y resumen de apps principales (base de datos Room)\n• Tu lista de apps esenciales excluidas y piezas de la isla (base de datos Room)\n• Energía guardada, monedas, expansión de la isla, estilo y foto de perfil local (DataStore y archivos de la app)\n\nNada sale de tu teléfono: Build no tiene permiso de INTERNET, ni cuentas, ni analíticas, ni anuncios, y la copia en la nube de Android está desactivada.</string>
     <string name="about_title">Acerca de Build</string>
     <string name="about_tagline">Un santuario de tiempo de pantalla 100% sin conexión donde los días tranquilos hacen crecer una isla voxel.</string>
-    <string name="about_version_label">Versión 15.6.3 • 100% En tu dispositivo</string>
+    <string name="about_version_label">Versión 16.5.0 • 100% En tu dispositivo</string>
 
     <!-- Excluded Apps Sheet -->
     <string name="excluded_title">Excluir Apps Esenciales</string>
@@ -570,7 +570,7 @@
     <string name="about_share_button">Compartir</string>
     <string name="about_made_by_prefix">Hecho con ☕ por</string>
     <string name="about_maker_name">@Tysence</string>
-    <string name="about_version_short">v15.6.3</string>
+    <string name="about_version_short">v16.5.0</string>
     <string name="about_license_footer">© 2026 Tysence. Build se distribuye bajo la PolyForm Noncommercial License 1.0.0, con términos adicionales y sin garantía. Toca para leer la licencia.</string>
 
     <!-- Minimal Style -->
@@ -887,8 +887,9 @@
     <string name="custom_notifications_repeat_weekdays">Días</string>
     <string name="custom_notifications_select_days_label">Seleccionar días</string>
     <string name="custom_notifications_threshold_label">Umbral de tiempo de pantalla</string>
-    <string name="custom_notifications_threshold_desc">Se activa una vez al día al alcanzar esta duración. Las apps excluidas siguen excluidas.</string>
+    <string name="custom_notifications_threshold_desc">Se activa al alcanzar esta duración según tu repetición. Las apps excluidas siguen excluidas.</string>
     <string name="custom_notifications_trigger_screen_time">Al alcanzar %1$s de pantalla</string>
+    <string name="custom_notifications_trigger_screen_time_format">%1$s · %2$s</string>
     <string name="custom_notifications_trigger_time_format">%1$s · %2$s</string>
     <string name="custom_notifications_status_enabled">Activada</string>
     <string name="custom_notifications_status_disabled">Desactivada</string>
@@ -973,7 +974,19 @@
 
     <string name="focused_categories_section">Categorías</string>
     <string name="focused_configure_cta">Configurar</string>
-    <string name="focused_always_on_note">Las reglas de Contenido Enfocado son permanentes: siguen activas fuera de las sesiones de enfoque, durante el Modo Vacaciones y tras reiniciar el dispositivo hasta que las desactives.</string>
+    <string name="focused_always_on_note">Las reglas de Contenido Enfocado se ejecutan silenciosamente en el dispositivo sin mostrar avisos ni salir de la app. Configura un temporizador diario opcional (máximo 3 horas) por categoría que se reinicia cada día a las 12:00 AM, o déjalas activas hasta desactivarlas.</string>
+
+    <!-- Focused Content Per-Category Timer (max 3 hours) -->
+    <string name="focused_timer_card_title">Temporizador de visualización</string>
+    <string name="focused_timer_card_subtitle">Tiempo diario para ver contenido restringido (se reinicia a las 12:00 AM, máx. 3 h)</string>
+    <string name="focused_timer_off_label">Sin temporizador</string>
+    <string name="focused_timer_custom_cta">Personalizado (máx. 3 h)</string>
+    <string name="focused_timer_custom_hide_cta">Ocultar personalizado</string>
+    <string name="focused_timer_remaining_pill">Quedan %1$s</string>
+    <string name="focused_timer_configured_pill">Temporizador: %1$s</string>
+    <string name="focused_timer_active_caption">En marcha mientras ves contenido: se pausa automáticamente al parar y restringe al agotarse.</string>
+    <string name="focused_timer_idle_caption">Cuando se activa, solo cuenta mientras ves contenido restringido y se reinicia cada día a las 12:00 AM (hasta 3 horas).</string>
+    <string name="focused_timer_manual_caption">Sin temporizador: restringe de inmediato siempre que esta categoría esté activa.</string>
 
     <!-- Categoría: Enfoque de YouTube -->
     <string name="focused_youtube_title">Enfoque de YouTube</string>
@@ -1003,7 +1016,6 @@
     <string name="focused_youtube_summary_channels_only">Solo canales aprobados</string>
     <string name="focused_youtube_summary_both">Shorts y no aprobados bloqueados</string>
     <string name="focused_youtube_summary_none">Sin reglas seleccionadas</string>
-    <string name="focused_content_beta_badge">Beta</string>
     <string name="focused_youtube_toast_unapproved">Vídeo restringido por Enfoque de YouTube. YouTube sigue abierto para navegar.</string>
     <string name="focused_youtube_toast_unverified">Vídeo restringido porque no se pudo verificar su canal.</string>
     <string name="focused_youtube_toast_shorts">YouTube Shorts está restringido por Contenido Enfocado.</string>
@@ -1063,4 +1075,115 @@
     <string name="focused_browser_summary_allowlist">Permitidos · %1$d permitidos</string>
     <string name="focused_browser_limitation_title">Notas del filtrado sin conexión</string>
     <string name="focused_browser_limitation_body">Para funcionar 100% sin conexión ni permisos de internet o VPN, Enfoque del Navegador lee únicamente la barra de direcciones de navegadores Android compatibles mediante Accesibilidad. No puede filtrar WebViews integrados dentro de otras apps, pestañas personalizadas sin barra de URL visible ni navegadores no compatibles.</string>
+
+    <!-- Modo Disciplina y Modo Obsesión -->
+    <string name="blocked_discipline_limit_title">Límite diario alcanzado</string>
+    <string name="blocked_discipline_limit_detail">El Modo Disciplina ha bloqueado las apps hasta el próximo reinicio diario. Solo Teléfono y Ajustes permanecen disponibles.</string>
+
+    <string name="discipline_mode_section_title">MODO DISCIPLINA</string>
+    <string name="discipline_mode_title">Modo Disciplina</string>
+    <string name="discipline_mode_desc">Aplica sesiones de enfoque y límites diarios estrictos de tiempo de pantalla (máx. 4 horas).</string>
+    <string name="discipline_dashboard_row_title">Estado y controles de Disciplina</string>
+    <string name="discipline_dashboard_row_subtitle_active">Gestiona estado, límite diario y Modo Obsesión</string>
+    <string name="discipline_dashboard_row_subtitle_permissions">Se necesitan permisos para aplicación completa</string>
+    <string name="discipline_dashboard_row_subtitle_obsession">Modo Obsesión activo · Minimal bloqueado</string>
+
+    <string name="discipline_screen_title">Disciplina</string>
+    <string name="discipline_screen_subtitle">Sesiones de enfoque ininterrumpibles y cumplimiento estricto del límite diario.</string>
+    <string name="discipline_status_active">ACTIVO</string>
+    <string name="discipline_status_permissions_needed">PERMISOS NECESARIOS</string>
+    <string name="discipline_status_inactive">INACTIVO</string>
+
+    <string name="discipline_permissions_title">Permisos requeridos</string>
+    <string name="discipline_permissions_body">El bloqueo estricto por límite diario requiere Acceso de uso y el servicio de Accesibilidad de Build. Sin ambos activados, Build no puede medir el uso diario ni bloquear apps al alcanzar el límite.</string>
+    <string name="discipline_perm_usage_label">Acceso de uso</string>
+    <string name="discipline_perm_accessibility_label">Accesibilidad de Build</string>
+    <string name="discipline_perm_granted">Concedido</string>
+    <string name="discipline_perm_missing">Requerido</string>
+    <string name="discipline_perm_reconnecting">Activado · Esperando servicio</string>
+    <string name="discipline_open_usage_settings">Activar Acceso de uso</string>
+    <string name="discipline_open_accessibility_settings">Activar Accesibilidad</string>
+
+    <string name="discipline_focus_section_title">Sesiones de enfoque ininterrumpibles</string>
+    <string name="discipline_focus_active_status">Sesión de enfoque bloqueada</string>
+    <string name="discipline_focus_idle_status">Listo para la próxima sesión</string>
+    <string name="discipline_focus_desc">Con el Modo Disciplina activado, las sesiones de temporizador no se pueden pausar ni abandonar hasta terminar. Las sesiones Flowtime pueden detenerse con normalidad.</string>
+
+    <string name="discipline_daily_section_title">Límite diario estricto</string>
+    <string name="discipline_daily_usage_progress">%1$s de %2$s usados hoy</string>
+    <string name="discipline_daily_enforced_badge">SOLO LLAMADAS</string>
+    <string name="discipline_daily_monitoring_badge">SUPERVISANDO</string>
+    <string name="discipline_daily_reset_note">Se reinicia cada día a las %1$s. Al alcanzar el límite, solo %2$s permanece disponible para llamadas.</string>
+    <string name="discipline_change_daily_limit_cta">Cambiar límite diario (%1$s)</string>
+    <string name="discipline_phone_app_default_name">Teléfono</string>
+    <string name="discipline_phone_app_title">App de Teléfono: %1$s</string>
+    <string name="discipline_phone_app_desc">Seleccionada automáticamente de tu dispositivo. Solo esta app de Teléfono permanece accesible al alcanzar tu límite diario.</string>
+    <string name="discipline_commitment_locked_note">El Modo Disciplina solo puede desactivarse cuando tu tiempo de pantalla de hoy es menor al 50% de tu límite diario.</string>
+    <string name="discipline_turn_off_locked_banner">Tu tiempo de pantalla de hoy es %1$d%%. El Modo Disciplina solo puede desactivarse cuando el uso es menor al 50%% de tu límite diario.</string>
+
+    <string name="action_yes">Sí</string>
+    <string name="action_no">No</string>
+    <string name="discipline_enable_confirm_body">¿Estás seguro de que puedes manejar la disciplina?</string>
+    <string name="discipline_vacation_blocked_title">El Modo Vacaciones está activo</string>
+    <string name="discipline_vacation_blocked_body">El Modo Disciplina no se puede activar mientras el Modo Vacaciones está activo. Desactiva el Modo Vacaciones primero.</string>
+    <string name="discipline_enable_blocked_title">El límite diario debe ser de 4 horas o menos</string>
+    <string name="discipline_enable_blocked_body">Tu límite diario actual es de %1$s. Reduce tu límite diario a 4 horas o menos para activar el Modo Disciplina.</string>
+    <string name="discipline_disable_blocked_title">Aún no puedes desactivar el Modo Disciplina</string>
+    <string name="discipline_disable_blocked_body">Tu uso diario actual es del %1$d%% de tu límite. Solo puedes desactivar el Modo Disciplina cuando tu uso diario sea inferior al 50%%.</string>
+    <string name="discipline_disable_confirm_title">¿Salir del Modo Disciplina?</string>
+    <string name="discipline_disable_confirm_body">Advertencia: Al desactivar el Modo Disciplina se eliminarán permanentemente todos los registros del Modo Disciplina, incluido el tiempo en Modo Disciplina, las sesiones de enfoque y el estado de Modo Obsesión. Esto no se puede deshacer.</string>
+    <string name="discipline_disable_confirm_cta">Salir y eliminar registros</string>
+
+    <string name="discipline_report_open_cd">Abrir informe de Disciplina</string>
+    <string name="discipline_report_title">Informe de Disciplina</string>
+    <string name="discipline_report_live_badge">EN VIVO</string>
+    <string name="discipline_report_time_spent_label">Tiempo en Disciplina</string>
+    <string name="discipline_report_started_at">Desde %1$s</string>
+    <string name="discipline_report_daily_budget_label">Límite diario</string>
+    <string name="discipline_report_obsession_on">ACTIVO</string>
+    <string name="discipline_report_obsession_off">OFF</string>
+    <string name="discipline_report_obsession_off_state">Inactivo</string>
+    <string name="discipline_report_obsession_active_duration">%1$s</string>
+    <string name="discipline_report_focus_section_title">REGISTRO DE ENFOQUE</string>
+    <string name="discipline_report_focus_count_label">Sesiones</string>
+    <string name="discipline_report_focus_total_time_label">Enfocado</string>
+    <string name="discipline_report_focus_default_name">Sesión de enfoque</string>
+    <string name="discipline_report_focus_empty_title">Sin sesiones registradas</string>
+    <string name="discipline_report_share_cd">Compartir informe</string>
+    <string name="discipline_report_share_label">Compartir</string>
+    <string name="discipline_report_share_chooser">Compartir informe de Disciplina</string>
+    <string name="discipline_report_share_error">No se pudo compartir la imagen del informe.</string>
+    <string name="discipline_report_share_more_sessions">+%1$d más</string>
+    <string name="discipline_report_share_footer">Build · %1$s</string>
+
+    <string name="obsession_mode_title">MODO OBSESIÓN</string>
+    <string name="obsession_mode_label">Modo Obsesión</string>
+    <string name="obsession_mode_desc">Bloquea Build al estilo Minimal y requiere escala de grises del sistema.</string>
+    <string name="obsession_indicator_style_locked">Estilo Minimal: BLOQUEADO</string>
+    <string name="obsession_indicator_grayscale_active">Escala de grises del sistema: ACTIVA</string>
+    <string name="obsession_indicator_status_active">Estado de Obsesión: ACTIVO</string>
+    <string name="obsession_grayscale_required_title">Se requiere escala de grises del sistema</string>
+    <string name="obsession_grayscale_disabled_body">El Modo Obsesión no puede activarse hasta que la escala de grises del sistema Android esté activada. Ve a Ajustes → Accesibilidad → Corrección de color → Escala de grises, regresa y pulsa Verificar y activar.</string>
+    <string name="obsession_grayscale_wrong_mode_body">La corrección de color está activada, pero no en Escala de grises. Cámbiala a Escala de grises en los ajustes de Accesibilidad de Android, regresa y pulsa Verificar y activar.</string>
+    <string name="obsession_grayscale_unavailable_body">Build no pudo leer el ajuste de corrección de color del sistema en este dispositivo. El Modo Obsesión requiere escala de grises verificada y no puede activarse.</string>
+    <string name="obsession_grayscale_oem_note">Los menús pueden variar según el fabricante (por ejemplo: Accesibilidad → Color y movimiento → Corrección de color → Escala de grises).</string>
+    <string name="obsession_open_grayscale_settings">Abrir ajustes de corrección de color</string>
+    <string name="obsession_verify_and_activate">Verificar y activar</string>
+    <string name="obsession_deactivated_notice_title">Modo Obsesión desactivado</string>
+    <string name="obsession_deactivated_notice_body">Se desactivó o cambió la escala de grises del sistema. Build restauró tu estilo visual anterior. El Modo Disciplina sigue activo.</string>
+    <string name="obsession_previous_style_note">Tu estilo anterior (%1$s) se restaurará al desactivar el Modo Obsesión.</string>
+    <string name="obsession_limitations_title">Notas del sistema Android</string>
+    <string name="obsession_limitations_body">Build utiliza la escala de grises real del sistema Android y la Accesibilidad sin permisos ADB ni root. Android permite revocar la Accesibilidad o cambiar la escala de grises desde Ajustes en cualquier momento; Build detecta estos cambios y actualiza el estado con transparencia.</string>
+
+    <string name="app_style_locked_badge">Bloqueado</string>
+    <string name="app_style_locked_trailing">%1$s · Bloqueado</string>
+    <string name="app_style_obsession_locked_banner_title">Bloqueado en Minimal por Modo Obsesión</string>
+    <string name="app_style_obsession_locked_banner_body">Los estilos Clásico y Express no están disponibles mientras el Modo Obsesión está activo. Tu estilo anterior se restaurará automáticamente al desactivarlo.</string>
+
+    <string name="pref_discipline_daily_limit_max">Modo Disciplina activo: el límite diario se puede cambiar hasta un máximo de 4 horas.</string>
+    <string name="pref_discipline_vacation_locked">No disponible mientras el Modo Disciplina está activo.</string>
+
+    <string name="focus_discipline_lock_badge">Bloqueo Disciplina</string>
+    <string name="focus_discipline_active_note">El Modo Disciplina está activo. Las sesiones de enfoque no se pueden pausar ni abandonar hasta completarse.</string>
+    <string name="focus_discipline_back_blocked">Modo Disciplina: la sesión está bloqueada hasta completarse.</string>
 </resources>

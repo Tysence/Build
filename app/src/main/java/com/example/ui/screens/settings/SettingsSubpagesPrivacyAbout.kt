@@ -2,6 +2,7 @@ package com.example.ui.screens.settings
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -74,6 +78,7 @@ import com.example.ui.components.SettingsSectionCard
 import com.example.ui.components.SettingsSubpageHeader
 import com.example.ui.components.appLockFeedbackMessageRes
 import com.example.ui.components.motionButtonPress
+import com.example.ui.components.motionStaggeredEntrance
 import com.example.ui.components.premiumPressScale
 import com.example.ui.theme.DesignStyle
 import com.example.ui.theme.LocalIsleDesign
@@ -365,6 +370,272 @@ fun AboutSubpage(
     } else ""
 
     val shareText = stringResource(R.string.about_share_text)
+    val isClassicOrMinimal = tokens.style == DesignStyle.CLASSIC || tokens.style == DesignStyle.MINIMAL
+
+    if (isClassicOrMinimal) {
+        val actionSurfaceColor = if (tokens.isDark) Color(0xFF1A1A1A) else cs.surfaceContainerHigh
+        val actionShape = RoundedCornerShape(16.dp)
+        val githubInteraction = remember { MutableInteractionSource() }
+        val shareInteraction = remember { MutableInteractionSource() }
+        var aboutEntered by remember { mutableStateOf(tokens.motion.reduceMotion) }
+        LaunchedEffect(Unit) {
+            aboutEntered = true
+        }
+        val iconScale by animateFloatAsState(
+            targetValue = if (aboutEntered || tokens.motion.reduceMotion) 1f else 0.88f,
+            animationSpec = tokens.motion.spatialFloatSpring,
+            label = "about_icon_scale"
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("settings_about_subpage"),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .navigationBarsPadding()
+            ) {
+                // Borderless minimal top-left back arrow
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("settings_subpage_back")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_navigate_back),
+                        tint = cs.onBackground,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Centered app icon mark with subtle ambient glow
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .motionStaggeredEntrance(index = 0, visible = aboutEntered)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    BuildAppIconMark(size = 82.dp, showGlow = true)
+                }
+
+                Spacer(modifier = Modifier.height(26.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .motionStaggeredEntrance(index = 1, visible = aboutEntered)
+                ) {
+                    // Bold left-aligned Build title
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp
+                        ),
+                        color = cs.onBackground
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Muted left-aligned tagline
+                    Text(
+                        text = shownSubtitle,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Normal,
+                            lineHeight = 24.sp
+                        ),
+                        color = cs.onSurfaceVariant.copy(alpha = 0.85f)
+                    )
+
+                    if (shownStory.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(22.dp))
+                        Text(
+                            text = shownStory,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 16.5.sp,
+                                lineHeight = 28.sp
+                            ),
+                            color = cs.onBackground.copy(alpha = 0.88f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // Side-by-side rounded-rectangle action buttons
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .motionStaggeredEntrance(index = 2, visible = aboutEntered),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        onClick = { runCatching { uriHandler.openUri(BUILD_GITHUB_URL) } },
+                        interactionSource = githubInteraction,
+                        shape = actionShape,
+                        color = actionSurfaceColor,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .motionButtonPress(githubInteraction)
+                            .testTag("about_github_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.StarOutline,
+                                contentDescription = null,
+                                tint = cs.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.about_github_button),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = cs.onSurface
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            runCatching {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, null))
+                            }
+                        },
+                        interactionSource = shareInteraction,
+                        shape = actionShape,
+                        color = actionSurfaceColor,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .motionButtonPress(shareInteraction)
+                            .testTag("about_share_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = null,
+                                tint = cs.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.about_share_button),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = cs.onSurface
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(34.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .motionStaggeredEntrance(index = 3, visible = aboutEntered)
+                ) {
+                    // Centered maker credit
+                    val madeByPrefix = stringResource(R.string.about_made_by_prefix)
+                    val makerName = stringResource(R.string.about_maker_name)
+                    Text(
+                        text = buildAnnotatedString {
+                            append(madeByPrefix)
+                            append(" ")
+                            withLink(
+                                LinkAnnotation.Url(
+                                    url = BUILD_MAKER_URL,
+                                    styles = TextLinkStyles(
+                                        style = SpanStyle(color = cs.primary, fontWeight = FontWeight.SemiBold)
+                                    ),
+                                    linkInteractionListener = {
+                                        runCatching { uriHandler.openUri(BUILD_MAKER_URL) }
+                                    }
+                                )
+                            ) {
+                                append(makerName)
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                        color = cs.onBackground.copy(alpha = 0.84f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("about_made_by_tysence")
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = stringResource(R.string.about_version_short),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp),
+                        color = cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { runCatching { uriHandler.openUri(BUILD_LICENSE_URL) } }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("about_license_footer_tap"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.about_license_footer),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 19.sp
+                            ),
+                            color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+        return
+    }
 
     Box(
         modifier = Modifier

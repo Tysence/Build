@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.IslePreferences
+import com.example.domain.discipline.DisciplinePolicy
 import com.example.ui.IsleUiState
 import com.example.ui.components.ChoiceItem
 import com.example.ui.components.ChoicePickerBottomSheet
@@ -96,6 +97,7 @@ private enum class PrefsSheet {
 @Composable
 fun PreferencesSubpage(
     state: IsleUiState,
+    isDisciplineCommitmentActive: Boolean = false,
     onBack: () -> Unit,
     onLanguageModeChange: (LanguageMode) -> Unit,
     onWeekStartsMondayChange: (Boolean) -> Unit,
@@ -339,15 +341,25 @@ fun PreferencesSubpage(
 
                 SettingsGroupDivider()
 
+                val vacationDisabledByDiscipline = prefs.disciplineModeEnabled && !prefs.vacationMode
                 SettingsActionRow(
                     icon = Icons.Outlined.BeachAccess,
                     title = stringResource(R.string.pref_pause_tracking),
-                    onClick = { onVacationModeChange(!prefs.vacationMode) },
+                    subtitle = if (vacationDisabledByDiscipline) {
+                        stringResource(R.string.pref_discipline_vacation_locked)
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        if (!vacationDisabledByDiscipline) {
+                            onVacationModeChange(!prefs.vacationMode)
+                        }
+                    },
                     trailing = {
                         ExpressCookieSwitch(
                             checked = prefs.vacationMode,
                             onCheckedChange = onVacationModeChange,
-                            enabled = !state.isVacationLocked,
+                            enabled = !state.isVacationLocked && !vacationDisabledByDiscipline,
                             testTag = "settings_vacation_switch"
                         )
                     }
@@ -680,8 +692,15 @@ fun PreferencesSubpage(
         }
 
         PrefsSheet.DAILY_GOAL -> {
-            var draftLimitMinutes by remember(prefs.dailyGoalMinutes) {
-                mutableIntStateOf(prefs.dailyGoalMinutes)
+            val maxAllowedGoal = if (prefs.disciplineModeEnabled) {
+                DisciplinePolicy.MAX_DISCIPLINE_DAILY_LIMIT_MINUTES
+            } else {
+                IslePreferences.MAX_DAILY_LIMIT_MINUTES
+            }
+            var draftLimitMinutes by remember(prefs.dailyGoalMinutes, maxAllowedGoal) {
+                mutableIntStateOf(
+                    prefs.dailyGoalMinutes.coerceIn(IslePreferences.MIN_DAILY_LIMIT_MINUTES, maxAllowedGoal)
+                )
             }
             val limitPresets = listOf(60, 120, 180, 240, 360, 480)
             ModalBottomSheet(
@@ -726,13 +745,20 @@ fun PreferencesSubpage(
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant
                     )
+                    if (prefs.disciplineModeEnabled) {
+                        Text(
+                            text = stringResource(R.string.pref_discipline_daily_limit_max),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.primary
+                        )
+                    }
 
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        limitPresets.forEach { preset ->
+                        limitPresets.filter { it <= maxAllowedGoal }.forEach { preset ->
                             val selected = draftLimitMinutes == preset
                             Surface(
                                 onClick = { draftLimitMinutes = preset },
@@ -753,29 +779,31 @@ fun PreferencesSubpage(
                     CustomDurationPicker(
                         totalMinutes = draftLimitMinutes,
                         minTotalMinutes = IslePreferences.MIN_DAILY_LIMIT_MINUTES,
-                        maxTotalMinutes = IslePreferences.MAX_DAILY_LIMIT_MINUTES,
+                        maxTotalMinutes = maxAllowedGoal,
                         minuteStep = 15,
-                        onTotalMinutesChange = { draftLimitMinutes = it },
+                        onTotalMinutesChange = { draftLimitMinutes = it.coerceAtMost(maxAllowedGoal) },
                         testTagPrefix = "pref_daily_limit_custom"
                     )
 
-                    Slider(
-                        value = draftLimitMinutes.toFloat().coerceIn(15f, 1440f),
-                        onValueChange = { raw ->
-                            val stepped = ((raw / 15f).roundToInt() * 15).coerceIn(
-                                IslePreferences.MIN_DAILY_LIMIT_MINUTES,
-                                IslePreferences.MAX_DAILY_LIMIT_MINUTES
-                            )
-                            draftLimitMinutes = stepped
-                        },
-                        valueRange = 15f..1440f,
-                        modifier = Modifier.testTag("settings_goal_slider")
-                    )
+                    if (maxAllowedGoal > IslePreferences.MIN_DAILY_LIMIT_MINUTES) {
+                        Slider(
+                            value = draftLimitMinutes.toFloat().coerceIn(15f, maxAllowedGoal.toFloat()),
+                            onValueChange = { raw ->
+                                val stepped = ((raw / 15f).roundToInt() * 15).coerceIn(
+                                    IslePreferences.MIN_DAILY_LIMIT_MINUTES,
+                                    maxAllowedGoal
+                                )
+                                draftLimitMinutes = stepped
+                            },
+                            valueRange = 15f..maxAllowedGoal.toFloat(),
+                            modifier = Modifier.testTag("settings_goal_slider")
+                        )
+                    }
 
                     val saveLimitInteraction = remember { MutableInteractionSource() }
                     Button(
                         onClick = {
-                            onDailyGoalChange(draftLimitMinutes)
+                            onDailyGoalChange(draftLimitMinutes.coerceAtMost(maxAllowedGoal))
                             activeSheet = PrefsSheet.NONE
                         },
                         interactionSource = saveLimitInteraction,

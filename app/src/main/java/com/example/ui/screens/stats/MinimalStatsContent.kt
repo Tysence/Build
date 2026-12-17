@@ -80,6 +80,7 @@ import com.example.ui.components.premiumVerticalTickTransform
 import com.example.ui.components.rememberPremiumTick
 import com.example.ui.screens.DayDetailSheetContent
 import com.example.ui.screens.MyIslandOverviewCard
+import com.example.ui.screens.discipline.DisciplineReportTopBarButton
 import com.example.ui.theme.LocalIsleDesign
 import java.util.Locale
 
@@ -114,7 +115,9 @@ fun MinimalStatsContent(
     onOpenFocusTimer: () -> Unit,
     onDeleteFocusSession: (Long) -> Unit,
     onSubpageActiveChange: (Boolean) -> Unit,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    showDisciplineReportButton: Boolean = false,
+    onOpenDisciplineReport: () -> Unit = {}
 ) {
     val tokens = LocalIsleDesign.current
     val cs = MaterialTheme.colorScheme
@@ -288,12 +291,13 @@ fun MinimalStatsContent(
                             .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Top back arrow (when navigating from Minimal Today screen)
+                        // Top bar with optional back arrow (left) and Discipline Report button (right when active)
                         if (onBack != null) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(
@@ -312,20 +316,43 @@ fun MinimalStatsContent(
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
+                                if (showDisciplineReportButton) {
+                                    DisciplineReportTopBarButton(
+                                        onClick = onOpenDisciplineReport
+                                    )
+                                }
                             }
+                            Text(
+                                text = stringResource(R.string.stats_title),
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.5).sp
+                                ),
+                                color = cs.onBackground
+                            )
                         } else {
                             Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.stats_title),
+                                    style = MaterialTheme.typography.displaySmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.5).sp
+                                    ),
+                                    color = cs.onBackground,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (showDisciplineReportButton) {
+                                    DisciplineReportTopBarButton(
+                                        onClick = onOpenDisciplineReport
+                                    )
+                                }
+                            }
                         }
-
-                        // Large bold left-aligned "Statistics" title
-                        Text(
-                            text = stringResource(R.string.stats_title),
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.5).sp
-                            ),
-                            color = cs.onBackground
-                        )
 
                         // My Island hero card
                         MyIslandOverviewCard(

@@ -57,7 +57,14 @@ import com.example.domain.VacationMutationResult
 import com.example.domain.VacationPolicy
 import com.example.domain.VacationToggleDecision
 import com.example.domain.WeatherState
+import com.example.domain.discipline.DisciplinePolicy
+import com.example.guard.GuardAccessibilityService
+import com.example.domain.discipline.DisciplineToggleResult
+import com.example.domain.discipline.DisciplineUiState
+import com.example.domain.discipline.GrayscaleVerification
+import com.example.domain.discipline.ObsessionActivationResult
 import com.example.domain.focused.BrowserFilterMode
+import com.example.domain.focused.FocusedContentCategory
 import com.example.domain.focused.FocusedContentEnvironment
 import com.example.domain.focused.FocusedContentSettings
 import com.example.domain.focused.FocusedContentStatus
@@ -67,6 +74,8 @@ import com.example.domain.focused.WebsiteListType
 import com.example.domain.focused.WebsiteValidationResult
 import com.example.domain.focused.YouTubeValidationResult
 import com.example.guard.GuardAccessibilityHelper
+import com.example.guard.SystemGrayscaleHelper
+import com.example.guard.SystemGrayscaleObserver
 import com.example.security.AppLockController
 import com.example.security.AppLockStorage
 import com.example.security.AppLockUiState
@@ -95,6 +104,7 @@ import com.example.widget.WidgetIntentHelper
 import com.example.widget.WidgetPreferencesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,6 +120,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 sealed interface CelebrationEvent {
@@ -326,10 +338,19 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = FocusedContentUiState()
     )
+    private val grayscaleVerificationFlow = MutableStateFlow(repo.inspectSystemGrayscale())
+    private val lastObsessionFailureFlow = MutableStateFlow<GrayscaleVerification?>(null)
+    private val obsessionAutoDeactivatedFlow = MutableStateFlow(false)
+    private val grayscaleObserver = SystemGrayscaleObserver(application) { verification ->
+        onSystemGrayscaleChanged(verification)
+    }
     private val vacationClock = AndroidVacationClock(application)
     private var launcherIconSyncJob: Job? = null
     private var vacationAutoEndJob: Job? = null
     private var focusCompletionJob: Job? = null
+    private val focusCompletionMutex = Mutex()
+    private var focusedTimerExpiryJob: Job? = null
+    private var focusedMidnightResetJob: Job? = null
 
     // Deduplicate 1-second totalMillis ticks so uiState only recomputes when minute/slices/date/permission/signal changes
     private val uiLiveUsageFlow = liveUsageFlow.distinctUntilChanged { a, b ->
@@ -575,46 +596,131 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = IsleUiState()
     )
 
+    val disciplineState: StateFlow<DisciplineUiState> = combine(
+        uiState,
+        focusedEnvironmentFlow,
+        grayscaleVerificationFlow,
+        lastObsessionFailureFlow,
+        obsessionAutoDeactivatedFlow
+    ) { ui, env, grayscale, lastFailure, autoDeactivated ->
+        val prefs = ui.prefs
+        val todayIso = ui.todayDate.toIso()
+        val dailyEnforced = DisciplinePolicy.isDailyLimitEnforced(
+            disciplineEnabled = prefs.disciplineModeEnabled,
+            usedMillisToday = ui.todayMillis,
+            dailyGoalMinutes = prefs.dailyGoalMinutes,
+            latchedDateIso = prefs.disciplineDailyLimitLatchDateIso,
+            todayDateIso = todayIso
+        )
+        val isVacationActive = prefs.vacationMode
+        val canEnable = DisciplinePolicy.canEnableDiscipline(
+            dailyGoalMinutes = prefs.dailyGoalMinutes,
+            vacationModeActive = isVacationActive
+        )
+        val canDisable = DisciplinePolicy.canDisableDiscipline(
+            usedMillisToday = ui.todayMillis,
+            dailyGoalMinutes = prefs.dailyGoalMinutes,
+            latchedDateIso = prefs.disciplineDailyLimitLatchDateIso,
+            todayDateIso = todayIso
+        )
+        val usagePct = DisciplinePolicy.dailyUsagePercent(
+            usedMillisToday = ui.todayMillis,
+            dailyGoalMinutes = prefs.dailyGoalMinutes
+        )
+        val detectedPhone = repo.resolveDetectedPhoneApp()
+        DisciplineUiState(
+            disciplineEnabled = prefs.disciplineModeEnabled,
+            obsessionEnabled = prefs.obsessionModeEnabled,
+            previousDesignStyle = prefs.disciplineModeState.previousDesignStyle,
+            disciplineStartedAtMs = prefs.disciplineStartedAtMs,
+            obsessionStartedAtMs = prefs.obsessionStartedAtMs,
+            disciplineFocusSessions = prefs.disciplineFocusSessions,
+            grayscaleVerification = grayscale,
+            lastObsessionFailure = lastFailure,
+            obsessionDeactivatedByGrayscale = autoDeactivated,
+            hasUsagePermission = ui.hasUsagePermission,
+            hasAccessibilityPermission = ui.hasAccessibilityPermission,
+            isAccessibilityServiceConnected = env.isAccessibilityServiceConnected,
+            isFocusSessionActive = ui.isFocusSessionActive,
+            isDailyLimitEnforced = dailyEnforced,
+            todayMillis = ui.todayMillis,
+            todayMinutes = ui.todayMinutes,
+            dailyLimitMinutes = prefs.dailyGoalMinutes,
+            dailyUsagePercent = usagePct,
+            canEnableDiscipline = canEnable,
+            canDisableDiscipline = canDisable,
+            isVacationModeActive = isVacationActive,
+            dayStartHour = prefs.dayStartHour,
+            detectedPhoneAppName = detectedPhone?.appLabel.orEmpty(),
+            detectedPhoneAppPackage = detectedPhone?.packageName.orEmpty()
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = DisciplineUiState()
+    )
+
     init {
+        grayscaleObserver.register()
         loadIslandAssetsAndSeed()
+        revalidateDisciplineAndObsession()
         refreshUsageAndSync()
         observeVacationAutoEnd()
         observeFocusSession()
+        observeFocusedContentTimers()
+    }
+
+    override fun onCleared() {
+        grayscaleObserver.unregister()
+        super.onCleared()
     }
 
     private fun observeFocusSession() {
         viewModelScope.launch {
-            repo.prefsFlow.collectLatest { prefs ->
-                focusCompletionJob?.cancel()
-                val session = prefs.focusSessionState
-                val now = System.currentTimeMillis()
+            repo.prefsFlow
+                .map { it.focusSessionState }
+                .distinctUntilChanged()
+                .collect { session ->
+                    focusCompletionJob?.cancel()
+                    val now = System.currentTimeMillis()
 
-                if (session.isCompletedUnclaimedAt(now)) {
-                    _isFocusSessionLocked.value = false
-                    val claimed = repo.preferences.claimFocusSessionCompletionIfDue(now)
-                    if (claimed != null) {
-                        completeFocusSession(claimed)
+                    if (session.isCompletedUnclaimedAt(now)) {
+                        _isFocusSessionLocked.value = false
+                        launch { claimAndCompleteDueFocusSession(now) }
+                        return@collect
                     }
-                    return@collectLatest
-                }
 
-                val active = session.isActiveAt(now)
-                _isFocusSessionLocked.value = active
-                if (active) {
-                    focusSheetOpenFlow.value = true
-                    if (!session.isFlowtime && session.isRunningAt(now)) {
-                        val waitMs = session.remainingMillisAt(now)
-                        focusCompletionJob = viewModelScope.launch {
-                            delay(waitMs + 150L)
-                            val claimed = repo.preferences.claimFocusSessionCompletionIfDue()
-                            _isFocusSessionLocked.value = false
-                            if (claimed != null) {
-                                completeFocusSession(claimed)
+                    val active = session.isActiveAt(now)
+                    _isFocusSessionLocked.value = active
+                    if (active) {
+                        focusSheetOpenFlow.value = true
+                        if (!session.isFlowtime && session.isRunningAt(now)) {
+                            val waitMs = session.remainingMillisAt(now)
+                            focusCompletionJob = viewModelScope.launch {
+                                delay(waitMs + 150L)
+                                claimAndCompleteDueFocusSession()
                             }
                         }
                     }
                 }
-            }
+        }
+    }
+
+    fun checkFocusCompletionIfDue() {
+        viewModelScope.launch {
+            claimAndCompleteDueFocusSession()
+        }
+    }
+
+    private suspend fun claimAndCompleteDueFocusSession(
+        nowWallMs: Long = System.currentTimeMillis()
+    ): Boolean = withContext(NonCancellable + Dispatchers.IO) {
+        focusCompletionMutex.withLock {
+            val claimed = repo.preferences.claimFocusSessionCompletionIfDue(nowWallMs)
+                ?: return@withLock false
+            _isFocusSessionLocked.value = false
+            completeFocusSessionInternal(claimed)
+            true
         }
     }
 
@@ -647,6 +753,53 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+        }
+    }
+
+    private fun observeFocusedContentTimers() {
+        viewModelScope.launch {
+            repo.prefsFlow
+                .map { it.focusedContentSettings }
+                .distinctUntilChanged()
+                .collectLatest { settings ->
+                    focusedTimerExpiryJob?.cancel()
+                    focusedMidnightResetJob?.cancel()
+                    val now = System.currentTimeMillis()
+                    val needsDateStamp = (settings.youtubeTimerDateIso.isEmpty() && (settings.youtubeEnabled || settings.youtubeTimerMinutes > 0 || settings.youtubeEndAtMs > 0L || settings.youtubeRemainingMs > 0L || settings.youtubeTimerExhausted)) ||
+                        (settings.socialTimerDateIso.isEmpty() && (settings.socialEnabled || settings.socialTimerMinutes > 0 || settings.socialEndAtMs > 0L || settings.socialRemainingMs > 0L || settings.socialTimerExhausted)) ||
+                        (settings.browserTimerDateIso.isEmpty() && (settings.browserEnabled || settings.browserTimerMinutes > 0 || settings.browserEndAtMs > 0L || settings.browserRemainingMs > 0L || settings.browserTimerExhausted))
+                    if (settings.hasAnyMidnightResetDueAt(now) || needsDateStamp) {
+                        repo.resetFocusedTimersForNewDayIfDue(nowWallMs = now)
+                        return@collectLatest
+                    }
+                    MidnightScheduler.scheduleNextFocusedMidnightReset(getApplication(), settings, now)
+                    if (settings.hasAnyMidnightResettableState) {
+                        val nextMidnight = FocusedContentSettings.nextLocalMidnightMillis(now)
+                        val delayMs = (nextMidnight - now + 250L).coerceAtLeast(1_000L)
+                        focusedMidnightResetJob = viewModelScope.launch {
+                            delay(delayMs)
+                            val triggerWall = System.currentTimeMillis()
+                            repo.resetFocusedTimersForNewDayIfDue(nowWallMs = triggerWall)
+                            val latest = repo.preferences.getSnapshot().focusedContentSettings
+                            MidnightScheduler.scheduleNextFocusedMidnightReset(
+                                context = getApplication(),
+                                focusedSettings = latest,
+                                nowWallMs = triggerWall
+                            )
+                        }
+                    }
+                    if (GuardAccessibilityService.isServiceConnected()) {
+                        // GuardAccessibilityService owns the monotonic watch-only timer lifecycle.
+                        return@collectLatest
+                    }
+                    // When Accessibility Service is disconnected (e.g. just launched, revoked, or OEM-killed),
+                    // never count background/app-inactive time as watched: pause stale running timers safely.
+                    if (settings.hasAnyActiveTimerAt(now)) {
+                        repo.pauseAllRunningFocusedTimers(nowWallMs = now, notifyService = false)
+                    } else if (settings.hasAnyExpiredTimerAt(now)) {
+                        repo.expireElapsedFocusedTimers(nowWallMs = now, notifyService = false)
+                    }
+                }
         }
     }
 
@@ -770,6 +923,7 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onAppResumed() {
         repo.liveUsageEngine.onAppResumed(triggerInitialRecompute = false)
+        revalidateDisciplineAndObsession()
         refreshUsageAndSync()
     }
 
@@ -789,6 +943,12 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
                 foregroundPackage = fgPkg,
                 screenInteractive = screenInteractive
             )
+            if (screenInteractive) {
+                viewModelScope.launch {
+                    repo.resetFocusedTimersForNewDayIfDue()
+                    claimAndCompleteDueFocusSession()
+                }
+            }
         }
     }
 
@@ -796,6 +956,7 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val prevLogicalToday = repo.liveUsageEngine.liveUsage.value.logicalDate
             repo.syncTodayAndRollover()
+            repo.resetFocusedTimersForNewDayIfDue()
             val newLogicalToday = repo.liveUsageEngine.liveUsage.value.logicalDate
             if ((selectedDateFlow.value == prevLogicalToday && newLogicalToday != prevLogicalToday) ||
                 selectedDateFlow.value > newLogicalToday
@@ -809,18 +970,29 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
                 dayStartHour = prefs.dayStartHour,
                 vacationLockedUntilWallMs = prefs.vacationLockedUntil
             )
+            MidnightScheduler.scheduleNextFocusedMidnightReset(
+                context = getApplication(),
+                focusedSettings = prefs.focusedContentSettings
+            )
             runCatching {
                 AutoBackupScheduler.syncSchedule(getApplication(), prefs.autoBackupFrequency)
             }
             runCatching {
                 com.example.notifications.CustomNotificationScheduler.rescheduleAll(getApplication())
             }
+            com.example.data.usage.UsageSyncScheduler.schedulePeriodicHarvest(getApplication())
             BuildWidgetUpdater.schedulePeriodicSync(getApplication())
             hasAutoBackupFlow.value = repo.hasLocalAutoBackup()
 
             val accEnabled = GuardAccessibilityHelper.isServiceEnabled(getApplication())
             hasAccessibilityFlow.value = accEnabled
             focusedEnvironmentFlow.value = repo.inspectFocusedContentEnvironment()
+            val grayscaleCheck = repo.inspectSystemGrayscale()
+            grayscaleVerificationFlow.value = grayscaleCheck
+            val reconcileRes = repo.revalidateDisciplineAndObsession(grayscaleOverride = grayscaleCheck)
+            if (reconcileRes.obsessionAutoDeactivated) {
+                obsessionAutoDeactivatedFlow.value = true
+            }
             if (accEnabled) {
                 showGuardPermissionCardFlow.value = false
                 if (prefs.guardPermissionPrompted) {
@@ -829,13 +1001,13 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             // Claim focus reward once if a running session completed while the app was closed.
-            val claimedFocus = repo.preferences.claimFocusSessionCompletionIfDue()
-            if (claimedFocus != null) {
-                _isFocusSessionLocked.value = false
-                completeFocusSession(claimedFocus)
-            } else if (prefs.focusSessionState.isActiveAt(System.currentTimeMillis())) {
-                _isFocusSessionLocked.value = true
-                focusSheetOpenFlow.value = true
+            val claimedFocus = claimAndCompleteDueFocusSession()
+            if (!claimedFocus) {
+                val latestSession = repo.preferences.getSnapshot().focusSessionState
+                if (latestSession.isActiveAt(System.currentTimeMillis())) {
+                    _isFocusSessionLocked.value = true
+                    focusSheetOpenFlow.value = true
+                }
             }
 
             launchableAppsFlow.value = repo.getLaunchableApps()
@@ -1096,20 +1268,28 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun completeFocusSession(claimed: ClaimedFocusCompletion) {
-        val plannedSeconds = (claimed.minutes.coerceAtLeast(1)) * 60
-        val endedAt = claimed.endedAtMs.coerceAtLeast(System.currentTimeMillis().coerceAtMost(claimed.endedAtMs))
-        val startedAt = (endedAt - plannedSeconds * 1000L).coerceAtLeast(0L)
         viewModelScope.launch {
-            val prefs = repo.preferences.getSnapshot()
-            triggerCompletionFeedback(prefsOverride = prefs)
-            repo.recordFocusSession(
-                sessionName = claimed.sessionName,
-                startedAtMs = startedAt,
-                endedAtMs = endedAt,
-                plannedSeconds = plannedSeconds,
-                durationSeconds = plannedSeconds,
-                completed = true
-            )
+            withContext(NonCancellable + Dispatchers.IO) {
+                completeFocusSessionInternal(claimed)
+            }
+        }
+    }
+
+    private suspend fun completeFocusSessionInternal(claimed: ClaimedFocusCompletion) {
+        val plannedSeconds = (claimed.minutes.coerceAtLeast(1)) * 60
+        val endedAt = if (claimed.endedAtMs > 0L) claimed.endedAtMs else System.currentTimeMillis()
+        val startedAt = (endedAt - plannedSeconds * 1000L).coerceAtLeast(0L)
+        val prefs = repo.preferences.getSnapshot()
+        triggerCompletionFeedback(prefsOverride = prefs)
+        repo.recordFocusSession(
+            sessionName = claimed.sessionName,
+            startedAtMs = startedAt,
+            endedAtMs = endedAt,
+            plannedSeconds = plannedSeconds,
+            durationSeconds = plannedSeconds,
+            completed = true
+        )
+        viewModelScope.launch(Dispatchers.IO) {
             BuildWidgetUpdater.refreshAllWidgets(getApplication())
         }
     }
@@ -1161,9 +1341,9 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startFlowtimeSession(sessionName: String = "") {
         viewModelScope.launch {
+            val prefs = repo.preferences.getSnapshot()
             val accEnabled = GuardAccessibilityHelper.isServiceEnabled(getApplication())
             hasAccessibilityFlow.value = accEnabled
-            val prefs = repo.preferences.getSnapshot()
             if (!accEnabled && !prefs.guardPermissionPrompted) {
                 repo.preferences.setGuardPermissionPrompted(true)
                 showGuardPermissionCardFlow.value = true
@@ -1218,57 +1398,113 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopFocusSessionAfterAuth() {
         viewModelScope.launch {
-            focusCompletionJob?.cancel()
-            _showFocusStopNoLockDialog.value = false
+            withContext(NonCancellable + Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val prefs = repo.preferences.getSnapshot()
+                val session = prefs.focusSessionState
+                if (!DisciplinePolicy.isFocusCasualExitAllowed(prefs.disciplineModeEnabled, session.isActiveAt(now), session.isFlowtime)) {
+                    return@withContext
+                }
+                focusCompletionJob?.cancel()
+                _showFocusStopNoLockDialog.value = false
+                if (session.isFlowtime && session.isActiveAt(now)) {
+                    val flowStop = repo.preferences.stopFlowtimeAndClaimReward(now)
+                    _isFocusSessionLocked.value = false
+                    if (flowStop != null) {
+                        if (flowStop.elapsedSeconds >= 10) {
+                            repo.recordFocusSession(
+                                sessionName = flowStop.sessionName,
+                                startedAtMs = flowStop.startedAtMs,
+                                endedAtMs = flowStop.endedAtMs,
+                                plannedSeconds = flowStop.elapsedSeconds,
+                                durationSeconds = flowStop.elapsedSeconds,
+                                completed = true
+                            )
+                        }
+                        if (flowStop.coinsEarned > 0 || flowStop.energyEarned > 0) {
+                            triggerCompletionFeedback(prefsOverride = prefs)
+                        }
+                    }
+                    BuildWidgetUpdater.refreshAllWidgets(getApplication())
+                    return@withContext
+                }
+
+                if (session.minutes > 0 && session.isActiveAt(now)) {
+                    val plannedSeconds = session.minutes * 60
+                    val remainingSeconds = (session.remainingMillisAt(now) / 1000L).toInt()
+                        .coerceIn(0, plannedSeconds)
+                    val elapsedSeconds = (plannedSeconds - remainingSeconds).coerceAtLeast(0)
+                    if (elapsedSeconds >= 10) {
+                        repo.recordFocusSession(
+                            sessionName = session.sessionName,
+                            startedAtMs = (now - elapsedSeconds * 1000L).coerceAtLeast(0L),
+                            endedAtMs = now,
+                            plannedSeconds = plannedSeconds,
+                            durationSeconds = elapsedSeconds,
+                            completed = false
+                        )
+                    }
+                }
+                repo.preferences.clearFocusSession()
+                _isFocusSessionLocked.value = false
+                BuildWidgetUpdater.refreshAllWidgets(getApplication())
+            }
+        }
+    }
+
+    /**
+     * Emergency exit is strictly disabled whenever Discipline Mode is active with a running Focus Session.
+     */
+    fun emergencyStopFocusSession() {
+        viewModelScope.launch {
             val now = System.currentTimeMillis()
             val prefs = repo.preferences.getSnapshot()
             val session = prefs.focusSessionState
-            if (session.isFlowtime && session.isActiveAt(now)) {
-                val flowStop = repo.preferences.stopFlowtimeAndClaimReward(now)
-                _isFocusSessionLocked.value = false
-                if (flowStop != null) {
-                    if (flowStop.elapsedSeconds >= 10) {
-                        repo.recordFocusSession(
-                            sessionName = flowStop.sessionName,
-                            startedAtMs = flowStop.startedAtMs,
-                            endedAtMs = flowStop.endedAtMs,
-                            plannedSeconds = flowStop.elapsedSeconds,
-                            durationSeconds = flowStop.elapsedSeconds,
-                            completed = true
-                        )
-                    }
-                    if (flowStop.coinsEarned > 0 || flowStop.energyEarned > 0) {
-                        triggerCompletionFeedback(prefsOverride = prefs)
-                    }
-                }
-                BuildWidgetUpdater.refreshAllWidgets(getApplication())
+            if (!DisciplinePolicy.isFocusEmergencyExitAllowed(prefs.disciplineModeEnabled, session.isActiveAt(now), session.isFlowtime)) {
                 return@launch
             }
-
-            if (session.minutes > 0 && session.isActiveAt(now)) {
-                val plannedSeconds = session.minutes * 60
-                val remainingSeconds = (session.remainingMillisAt(now) / 1000L).toInt()
-                    .coerceIn(0, plannedSeconds)
-                val elapsedSeconds = (plannedSeconds - remainingSeconds).coerceAtLeast(0)
-                if (elapsedSeconds >= 10) {
-                    repo.recordFocusSession(
-                        sessionName = session.sessionName,
-                        startedAtMs = (now - elapsedSeconds * 1000L).coerceAtLeast(0L),
-                        endedAtMs = now,
-                        plannedSeconds = plannedSeconds,
-                        durationSeconds = elapsedSeconds,
-                        completed = false
-                    )
+            focusCompletionJob?.cancel()
+            _showFocusStopNoLockDialog.value = false
+            if (session.isActiveAt(now)) {
+                if (session.isFlowtime) {
+                    val elapsedSeconds = (session.elapsedMillisAt(now) / 1000L).toInt().coerceAtLeast(0)
+                    if (elapsedSeconds >= 10) {
+                        repo.recordFocusSession(
+                            sessionName = session.sessionName,
+                            startedAtMs = (now - elapsedSeconds * 1000L).coerceAtLeast(0L),
+                            endedAtMs = now,
+                            plannedSeconds = elapsedSeconds,
+                            durationSeconds = elapsedSeconds,
+                            completed = false
+                        )
+                    }
+                } else if (session.minutes > 0) {
+                    val plannedSeconds = session.minutes * 60
+                    val remainingSeconds = (session.remainingMillisAt(now) / 1000L).toInt()
+                        .coerceIn(0, plannedSeconds)
+                    val elapsedSeconds = (plannedSeconds - remainingSeconds).coerceAtLeast(0)
+                    if (elapsedSeconds >= 10) {
+                        repo.recordFocusSession(
+                            sessionName = session.sessionName,
+                            startedAtMs = (now - elapsedSeconds * 1000L).coerceAtLeast(0L),
+                            endedAtMs = now,
+                            plannedSeconds = plannedSeconds,
+                            durationSeconds = elapsedSeconds,
+                            completed = false
+                        )
+                    }
                 }
             }
             repo.preferences.clearFocusSession()
             _isFocusSessionLocked.value = false
+            focusSheetOpenFlow.value = false
             BuildWidgetUpdater.refreshAllWidgets(getApplication())
         }
     }
 
     fun requestFocusStopNoLockDialog() {
-        if (isFocusSessionActiveNow()) {
+        val session = uiState.value.prefs.focusSessionState
+        if (isFocusSessionActiveNow() && (!uiState.value.prefs.disciplineModeEnabled || session.isFlowtime)) {
             _showFocusStopNoLockDialog.value = true
         }
     }
@@ -1279,8 +1515,13 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun pauseFocusSession() {
         viewModelScope.launch {
-            val cur = repo.preferences.getSnapshot().focusSessionState
-            val paused = FocusSessionPolicy.pause(cur, System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            val prefs = repo.preferences.getSnapshot()
+            val cur = prefs.focusSessionState
+            if (!DisciplinePolicy.isFocusCasualExitAllowed(prefs.disciplineModeEnabled, cur.isActiveAt(now), cur.isFlowtime)) {
+                return@launch
+            }
+            val paused = FocusSessionPolicy.pause(cur, now)
             repo.preferences.saveFocusSession(paused)
         }
     }
@@ -1295,6 +1536,12 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetFocusSession() {
         viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val prefs = repo.preferences.getSnapshot()
+            val session = prefs.focusSessionState
+            if (!DisciplinePolicy.isFocusCasualExitAllowed(prefs.disciplineModeEnabled, session.isActiveAt(now), session.isFlowtime)) {
+                return@launch
+            }
             focusCompletionJob?.cancel()
             _showFocusStopNoLockDialog.value = false
             repo.preferences.clearFocusSession()
@@ -1304,19 +1551,27 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun finishFocusSessionEarly(selectedMinutes: Int) {
         viewModelScope.launch {
-            focusCompletionJob?.cancel()
-            _showFocusStopNoLockDialog.value = false
-            val sessionName = repo.preferences.getSnapshot().focusSessionState.sessionName
-            val claimedMinutes = repo.preferences.finishFocusSessionEarly(selectedMinutes)
-            _isFocusSessionLocked.value = false
-            if (claimedMinutes != null) {
-                completeFocusSession(
-                    ClaimedFocusCompletion(
-                        minutes = claimedMinutes,
-                        sessionName = sessionName,
-                        endedAtMs = System.currentTimeMillis()
+            withContext(NonCancellable + Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val prefs = repo.preferences.getSnapshot()
+                val session = prefs.focusSessionState
+                if (!DisciplinePolicy.isFocusCasualExitAllowed(prefs.disciplineModeEnabled, session.isActiveAt(now), session.isFlowtime)) {
+                    return@withContext
+                }
+                focusCompletionJob?.cancel()
+                _showFocusStopNoLockDialog.value = false
+                val sessionName = prefs.focusSessionState.sessionName
+                val claimedMinutes = repo.preferences.finishFocusSessionEarly(selectedMinutes)
+                _isFocusSessionLocked.value = false
+                if (claimedMinutes != null) {
+                    completeFocusSessionInternal(
+                        ClaimedFocusCompletion(
+                            minutes = claimedMinutes,
+                            sessionName = sessionName,
+                            endedAtMs = System.currentTimeMillis()
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -1372,13 +1627,37 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDailyGoalMinutes(minutes: Int) {
         viewModelScope.launch {
-            repo.preferences.setDailyGoalMinutes(minutes)
+            val prefs = repo.preferences.getSnapshot()
+            val ui = uiState.value
+            val effectiveMinutes = if (prefs.disciplineModeEnabled) {
+                minutes.coerceAtMost(DisciplinePolicy.MAX_DISCIPLINE_DAILY_LIMIT_MINUTES)
+            } else {
+                minutes
+            }
+            val allowed = DisciplinePolicy.canChangeDailyGoal(
+                disciplineEnabled = prefs.disciplineModeEnabled,
+                requestedGoalMinutes = effectiveMinutes
+            )
+            if (!allowed) return@launch
+            repo.preferences.setDailyGoalMinutes(effectiveMinutes)
+            if (prefs.disciplineModeEnabled) {
+                val todayIso = ui.todayDate.toIso()
+                val newLimitMs = effectiveMinutes.toLong() * 60_000L
+                if (ui.todayMillis >= newLimitMs) {
+                    repo.preferences.latchDisciplineDailyLimitReached(todayIso)
+                } else if (prefs.disciplineDailyLimitLatchDateIso == todayIso) {
+                    repo.preferences.clearDisciplineDailyLimitLatch()
+                }
+            }
             refreshUsageAndSync()
         }
     }
 
     fun setVacationMode(enabled: Boolean) {
         viewModelScope.launch {
+            if (enabled && repo.preferences.getSnapshot().disciplineModeEnabled) {
+                return@launch
+            }
             when (val decision = repo.evaluateVacationToggleRequest(enabled)) {
                 is VacationToggleDecision.RefusedLocked -> {
                     val timeLabel = VacationPolicy.formatUnlockTime(decision.lockedUntilWallMs)
@@ -1401,6 +1680,7 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmStartVacation() {
         pendingVacationConfirmTimeFlow.value = null
         viewModelScope.launch {
+            if (repo.preferences.getSnapshot().disciplineModeEnabled) return@launch
             when (val result = repo.confirmStartVacationLocked()) {
                 is VacationMutationResult.Started -> {
                     refreshUsageAndSync()
@@ -1551,6 +1831,9 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     // Appearance setters
     fun setDesignStyle(style: DesignStyle) {
+        if (uiState.value.prefs.isObsessionStyleLocked && style != DesignStyle.MINIMAL) {
+            return
+        }
         viewModelScope.launch { repo.preferences.setDesignStyle(style) }
     }
 
@@ -1881,10 +2164,16 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshFocusedContentEnvironment() {
         viewModelScope.launch {
+            repo.resetFocusedTimersForNewDayIfDue()
+            repo.expireElapsedFocusedTimers()
             val env = repo.inspectFocusedContentEnvironment()
             focusedEnvironmentFlow.value = env
             hasAccessibilityFlow.value = env.isAccessibilityEnabledInSettings
         }
+    }
+
+    fun setFocusedCategoryTimerMinutes(category: FocusedContentCategory, minutes: Int) {
+        viewModelScope.launch { repo.setFocusedCategoryTimerMinutes(category, minutes) }
     }
 
     fun setFocusedYoutubeEnabled(enabled: Boolean) {
@@ -1968,6 +2257,96 @@ class IsleViewModel(application: Application) : AndroidViewModel(application) {
     fun markFocusedAccessibilityExplained() {
         viewModelScope.launch { repo.markFocusedAccessibilityExplained() }
     }
+
+    // ---- Discipline Mode & Obsession Mode actions ----
+
+    private fun onSystemGrayscaleChanged(verification: GrayscaleVerification) {
+        grayscaleVerificationFlow.value = verification
+        if (verification.isVerifiedGrayscale) {
+            lastObsessionFailureFlow.value = null
+        }
+        viewModelScope.launch {
+            val result = repo.revalidateDisciplineAndObsession(grayscaleOverride = verification)
+            if (result.obsessionAutoDeactivated) {
+                obsessionAutoDeactivatedFlow.value = true
+            }
+        }
+    }
+
+    fun revalidateDisciplineAndObsession() {
+        viewModelScope.launch {
+            val verification = repo.inspectSystemGrayscale()
+            grayscaleVerificationFlow.value = verification
+            if (verification.isVerifiedGrayscale) {
+                lastObsessionFailureFlow.value = null
+            }
+            val result = repo.revalidateDisciplineAndObsession(grayscaleOverride = verification)
+            if (result.obsessionAutoDeactivated) {
+                obsessionAutoDeactivatedFlow.value = true
+            }
+        }
+    }
+
+    fun setDisciplineModeEnabled(
+        enabled: Boolean,
+        onResult: (DisciplineToggleResult) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repo.setDisciplineModeEnabled(
+                enabled = enabled,
+                usedMillisTodayOverride = uiState.value.todayMillis
+            )
+            if (result is DisciplineToggleResult.Updated && !enabled) {
+                lastObsessionFailureFlow.value = null
+                obsessionAutoDeactivatedFlow.value = false
+            }
+            grayscaleVerificationFlow.value = repo.inspectSystemGrayscale()
+            val env = repo.inspectFocusedContentEnvironment()
+            focusedEnvironmentFlow.value = env
+            hasAccessibilityFlow.value = env.isAccessibilityEnabledInSettings
+            refreshUsageAndSync()
+            onResult(result)
+        }
+    }
+
+    fun requestActivateObsessionMode(onResult: (ObsessionActivationResult) -> Unit = {}) {
+        viewModelScope.launch {
+            val verification = repo.inspectSystemGrayscale()
+            grayscaleVerificationFlow.value = verification
+            val result = repo.activateObsessionMode(grayscaleOverride = verification)
+            when (result) {
+                is ObsessionActivationResult.Activated -> {
+                    lastObsessionFailureFlow.value = null
+                    obsessionAutoDeactivatedFlow.value = false
+                }
+                is ObsessionActivationResult.FailedGrayscaleNotActive -> {
+                    lastObsessionFailureFlow.value = result.verification
+                    obsessionAutoDeactivatedFlow.value = false
+                }
+                ObsessionActivationResult.FailedRequiresDiscipline -> Unit
+            }
+            onResult(result)
+        }
+    }
+
+    fun deactivateObsessionMode() {
+        viewModelScope.launch {
+            repo.deactivateObsessionMode()
+            lastObsessionFailureFlow.value = null
+            obsessionAutoDeactivatedFlow.value = false
+        }
+    }
+
+    fun dismissObsessionFailure() {
+        lastObsessionFailureFlow.value = null
+    }
+
+    fun dismissObsessionAutoDeactivatedNotice() {
+        obsessionAutoDeactivatedFlow.value = false
+    }
+
+    fun getColorCorrectionSettingsIntent(): Intent =
+        SystemGrayscaleHelper.createColorCorrectionSettingsIntent(getApplication())
 
     private data class LiveBundle(
         val usage: LiveUsage,

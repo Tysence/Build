@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.FocusedYouTubeChannelEntity
+import com.example.domain.focused.FocusedContentCategory
 import com.example.domain.focused.YouTubeValidationError
 import com.example.domain.focused.YouTubeValidationResult
 import com.example.ui.FocusedContentUiState
@@ -63,9 +64,11 @@ import com.example.ui.theme.LocalIsleDesign
 @Composable
 fun FocusedYouTubeSection(
     state: FocusedContentUiState,
+    nowWallMs: Long,
     onBack: () -> Unit,
     onRequestEnableAccessibility: () -> Unit,
     onToggleYoutubeEnabled: (Boolean) -> Unit,
+    onSetYoutubeTimerMinutes: (Int) -> Unit,
     onToggleBlockShorts: (Boolean) -> Unit,
     onToggleApprovedOnly: (Boolean) -> Unit,
     onAddChannel: (String, String, (YouTubeValidationResult) -> Unit) -> Unit,
@@ -177,6 +180,21 @@ fun FocusedYouTubeSection(
                     )
                 }
             }
+        }
+
+        item(key = "yt_timer") {
+            FocusedCategoryTimerCard(
+                category = FocusedContentCategory.YOUTUBE,
+                enabled = state.settings.youtubeEnabled,
+                timerMinutes = state.settings.youtubeTimerMinutes,
+                endAtMs = state.settings.youtubeEndAtMs,
+                nowWallMs = nowWallMs,
+                onSelectTimerMinutes = onSetYoutubeTimerMinutes,
+                timerExhausted = state.settings.youtubeTimerExhausted,
+                remainingMs = state.settings.youtubeRemainingMs,
+                timerDateIso = state.settings.youtubeTimerDateIso,
+                modifier = Modifier.widthIn(max = 640.dp)
+            )
         }
 
         if (state.settings.youtubeApprovedChannelsOnly && state.youtubeChannels.isEmpty()) {

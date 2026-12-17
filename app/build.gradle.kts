@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.isle.vxmrtk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 150603
-    versionName = "15.6.3"
+    versionCode = 160500
+    versionName = "16.5.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

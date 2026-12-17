@@ -85,10 +85,6 @@ fun IslandEffectsOverlay(
     val birdProjection = remember { BirdCameraProjection() }
     val birdStrokeCache = remember { BirdStrokeCache() }
 
-    LaunchedEffect(ambientEnabled) {
-        engine.setAmbientBirdsEnabled(ambientEnabled)
-    }
-
     var frameTimestampNanos by remember { mutableLongStateOf(0L) }
 
     // Key avoids cancelling/restarting the VSync loop on transient triggerSignal pulses while ambient birds
@@ -97,8 +93,14 @@ fun IslandEffectsOverlay(
 
     // VSync-aligned frame loop running ONLY when visible, resumed, screen on, AND effects/birds are active
     LaunchedEffect(ambientEnabled, isVisibleAndResumed, wakeKey) {
-        engine.setAmbientBirdsEnabled(ambientEnabled)
-        if (!isVisibleAndResumed) return@LaunchedEffect
+        if (!isVisibleAndResumed) {
+            engine.setAmbientBirdsEnabled(ambientEnabled)
+            return@LaunchedEffect
+        }
+        engine.onIslandSessionOpened(
+            ambientEnabled = ambientEnabled,
+            cameraAzimuthDeg = orbitCamera.azimuthDeg
+        )
 
         var screenOn = powerManager?.isInteractive != false
         if (!engine.shouldTick(ambientEnabled, isVisibleAndResumed, screenOn)) {
@@ -132,7 +134,7 @@ fun IslandEffectsOverlay(
             if (deltaNanos > 0L) {
                 val dtSec = (deltaNanos * NANOS_TO_SECONDS).toFloat()
                     .coerceAtMost(IslandEffectsEngine.MAX_STEP_DT_SEC)
-                engine.step(dtSec, ambientEnabled)
+                engine.step(dtSec, ambientEnabled, orbitCamera.azimuthDeg)
                 frameTimestampNanos = frameTimeNanos
             }
         }

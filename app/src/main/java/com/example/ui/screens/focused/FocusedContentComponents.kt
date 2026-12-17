@@ -1,6 +1,23 @@
 package com.example.ui.screens.focused
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.domain.focused.FocusedContentCategory
+import com.example.domain.focused.FocusedContentSettings
+import com.example.ui.components.CustomDurationPicker
+import com.example.ui.components.premiumSelectionScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +62,7 @@ import com.example.domain.focused.FocusedContentEnvironment
 import com.example.domain.focused.FocusedContentStatus
 import com.example.domain.focused.PlatformInstallInfo
 import com.example.ui.theme.IsleCard
+import com.example.ui.theme.LocalIsleDesign
 
 @Composable
 fun FocusedStatusBadge(
@@ -52,7 +70,8 @@ fun FocusedStatusBadge(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    val (bg, fg, icon, labelRes) = when (status) {
+    val motion = LocalIsleDesign.current.motion
+    val (targetBg, targetFg, icon, labelRes) = when (status) {
         FocusedContentStatus.ACTIVE -> Quad(
             cs.primaryContainer,
             cs.onPrimaryContainer,
@@ -84,12 +103,24 @@ fun FocusedStatusBadge(
             R.string.focused_status_service_unavailable
         )
     }
+    val bg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = motion.colorSpec,
+        label = "focused_badge_bg"
+    )
+    val fg by animateColorAsState(
+        targetValue = targetFg,
+        animationSpec = motion.colorSpec,
+        label = "focused_badge_fg"
+    )
 
     Surface(
         shape = CircleShape,
         color = bg,
         tonalElevation = 0.dp,
-        modifier = modifier.testTag("focused_status_badge_${status.name.lowercase()}")
+        modifier = modifier
+            .animateContentSize(animationSpec = motion.spatialSizeSpring)
+            .testTag("focused_status_badge_${status.name.lowercase()}")
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -342,6 +373,309 @@ fun FocusedInstallStatusLabel(
         color = if (info.isInstalled) cs.primary else cs.onSurfaceVariant,
         modifier = modifier
     )
+}
+
+@Composable
+fun FocusedTimerCountdownPill(
+    category: FocusedContentCategory,
+    enabled: Boolean,
+    timerMinutes: Int,
+    endAtMs: Long,
+    nowWallMs: Long,
+    timerExhausted: Boolean = false,
+    remainingMs: Long = 0L,
+    timerDateIso: String = "",
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    val safeMinutes = FocusedContentSettings.clampTimerMinutes(timerMinutes)
+    val budgetMs = safeMinutes * 60_000L
+    val isResetDueForDay = timerDateIso.isNotBlank() &&
+        timerDateIso != FocusedContentSettings.localDateIsoAt(nowWallMs)
+    val effectiveEndAtMs = if (isResetDueForDay) 0L else endAtMs
+    val effectiveRemainingMs = if (isResetDueForDay) 0L else remainingMs
+    val effectiveExhausted = if (isResetDueForDay) false else timerExhausted
+    val isExhausted = enabled && safeMinutes > 0 && (effectiveExhausted || effectiveEndAtMs in 1L..nowWallMs)
+    val isCountingDown = enabled && safeMinutes > 0 && !isExhausted && effectiveEndAtMs > nowWallMs
+    val isPaused = enabled && safeMinutes > 0 && !isExhausted && !isCountingDown && effectiveRemainingMs in 1L until budgetMs
+    if (!isCountingDown && !isPaused && !isExhausted && safeMinutes <= 0) return
+
+    val label = when {
+        isCountingDown -> stringResource(
+            R.string.focused_timer_remaining_pill,
+            FocusedContentSettings.formatCountdown(effectiveEndAtMs - nowWallMs)
+        )
+        isPaused -> stringResource(
+            R.string.focused_timer_paused_pill,
+            FocusedContentSettings.formatCountdown(effectiveRemainingMs)
+        )
+        isExhausted -> stringResource(R.string.focused_timer_exhausted_pill)
+        else -> stringResource(
+            R.string.focused_timer_configured_pill,
+            FocusedContentSettings.formatDurationShort(safeMinutes)
+        )
+    }
+
+    val motion = LocalIsleDesign.current.motion
+    val bg by animateColorAsState(
+        targetValue = when {
+            isCountingDown -> cs.secondaryContainer
+            isPaused -> cs.tertiaryContainer
+            isExhausted -> cs.primaryContainer
+            else -> cs.surfaceContainerHigh
+        },
+        animationSpec = motion.colorSpec,
+        label = "focused_timer_pill_bg"
+    )
+    val fg by animateColorAsState(
+        targetValue = when {
+            isCountingDown -> cs.onSecondaryContainer
+            isPaused -> cs.onTertiaryContainer
+            isExhausted -> cs.onPrimaryContainer
+            else -> cs.onSurfaceVariant
+        },
+        animationSpec = motion.colorSpec,
+        label = "focused_timer_pill_fg"
+    )
+
+    Surface(
+        shape = CircleShape,
+        color = bg,
+        tonalElevation = 0.dp,
+        modifier = modifier
+            .animateContentSize(animationSpec = motion.spatialSizeSpring)
+            .testTag("focused_timer_pill_${category.name.lowercase()}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = if (isPaused) Icons.Rounded.PauseCircleOutline else Icons.Rounded.Timer,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FocusedCategoryTimerCard(
+    category: FocusedContentCategory,
+    enabled: Boolean,
+    timerMinutes: Int,
+    endAtMs: Long,
+    nowWallMs: Long,
+    onSelectTimerMinutes: (Int) -> Unit,
+    timerExhausted: Boolean = false,
+    remainingMs: Long = 0L,
+    timerDateIso: String = "",
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    val safeMinutes = FocusedContentSettings.clampTimerMinutes(timerMinutes)
+    val budgetMs = safeMinutes * 60_000L
+    val isResetDueForDay = timerDateIso.isNotBlank() &&
+        timerDateIso != FocusedContentSettings.localDateIsoAt(nowWallMs)
+    val effectiveEndAtMs = if (isResetDueForDay) 0L else endAtMs
+    val effectiveRemainingMs = if (isResetDueForDay) 0L else remainingMs
+    val effectiveExhausted = if (isResetDueForDay) false else timerExhausted
+    val isExhausted = enabled && safeMinutes > 0 && (effectiveExhausted || effectiveEndAtMs in 1L..nowWallMs)
+    val isCountingDown = enabled && safeMinutes > 0 && !isExhausted && effectiveEndAtMs > nowWallMs
+    val isPaused = enabled && safeMinutes > 0 && !isExhausted && !isCountingDown && effectiveRemainingMs in 1L until budgetMs
+    val isArmed = enabled && safeMinutes > 0 && !isExhausted && !isCountingDown && !isPaused
+    val tagPrefix = "focused_timer_${category.name.lowercase()}"
+
+    var showCustomPicker by remember(category) {
+        mutableStateOf(safeMinutes > 0 && safeMinutes !in FocusedContentSettings.TIMER_PRESET_MINUTES)
+    }
+
+    val caption = when {
+        isCountingDown -> stringResource(R.string.focused_timer_active_caption)
+        isPaused -> stringResource(
+            R.string.focused_timer_paused_caption,
+            FocusedContentSettings.formatCountdown(effectiveRemainingMs)
+        )
+        isExhausted -> stringResource(R.string.focused_timer_exhausted_caption)
+        isArmed -> stringResource(R.string.focused_timer_armed_caption)
+        safeMinutes > 0 -> stringResource(R.string.focused_timer_idle_caption)
+        else -> stringResource(R.string.focused_timer_manual_caption)
+    }
+
+    val motion = LocalIsleDesign.current.motion
+
+    IsleCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = motion.spatialSizeSpring)
+            .testTag("${tagPrefix}_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    isCountingDown -> cs.secondaryContainer
+                                    isPaused -> cs.tertiaryContainer
+                                    isExhausted -> cs.primaryContainer
+                                    else -> cs.surfaceContainerHigh
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPaused) Icons.Rounded.PauseCircleOutline else Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = when {
+                                isCountingDown -> cs.onSecondaryContainer
+                                isPaused -> cs.onTertiaryContainer
+                                isExhausted -> cs.onPrimaryContainer
+                                else -> cs.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = stringResource(R.string.focused_timer_card_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = cs.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.focused_timer_card_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                }
+                if (isCountingDown || isPaused || isExhausted || safeMinutes > 0) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FocusedTimerCountdownPill(
+                        category = category,
+                        enabled = enabled,
+                        timerMinutes = safeMinutes,
+                        endAtMs = effectiveEndAtMs,
+                        nowWallMs = nowWallMs,
+                        timerExhausted = effectiveExhausted,
+                        remainingMs = effectiveRemainingMs,
+                        timerDateIso = timerDateIso
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FocusedContentSettings.TIMER_PRESET_MINUTES.forEach { presetMins ->
+                    val selected = safeMinutes == presetMins
+                    val presetLabel = if (presetMins == 0) {
+                        stringResource(R.string.focused_timer_off_label)
+                    } else {
+                        FocusedContentSettings.formatDurationShort(presetMins)
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            onSelectTimerMinutes(presetMins)
+                            if (presetMins == 0) {
+                                showCustomPicker = false
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = presetLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = cs.primaryContainer,
+                            selectedLabelColor = cs.onPrimaryContainer
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .premiumSelectionScale(selected = selected, selectedScale = 1.03f)
+                            .testTag("${tagPrefix}_preset_${presetMins}")
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = { showCustomPicker = !showCustomPicker },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("${tagPrefix}_custom_toggle")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(
+                        if (showCustomPicker) {
+                            R.string.focused_timer_custom_hide_cta
+                        } else {
+                            R.string.focused_timer_custom_cta
+                        }
+                    )
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showCustomPicker,
+                enter = motion.expandEnter(),
+                exit = motion.collapseExit()
+            ) {
+                CustomDurationPicker(
+                    totalMinutes = safeMinutes,
+                    minTotalMinutes = 0,
+                    maxTotalMinutes = FocusedContentSettings.MAX_CATEGORY_TIMER_MINUTES,
+                    minuteStep = 5,
+                    onTotalMinutesChange = { mins ->
+                        onSelectTimerMinutes(FocusedContentSettings.clampTimerMinutes(mins))
+                    },
+                    testTagPrefix = "${tagPrefix}_custom_picker"
+                )
+            }
+
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+        }
+    }
 }
 
 private data class Quad<A, B, C, D>(

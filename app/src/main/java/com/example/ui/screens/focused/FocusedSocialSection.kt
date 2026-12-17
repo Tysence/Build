@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.focused.FocusedContentCategory
 import com.example.domain.focused.FocusedContentStatus
 import com.example.domain.focused.PlatformInstallInfo
 import com.example.domain.focused.SocialPlatform
@@ -40,9 +41,11 @@ import com.example.ui.theme.LocalIsleDesign
 @Composable
 fun FocusedSocialSection(
     state: FocusedContentUiState,
+    nowWallMs: Long,
     onBack: () -> Unit,
     onRequestEnableAccessibility: () -> Unit,
     onToggleSocialEnabled: (Boolean) -> Unit,
+    onSetSocialTimerMinutes: (Int) -> Unit,
     onToggleInstagramReels: (Boolean) -> Unit,
     onToggleFacebookReels: (Boolean) -> Unit,
     onToggleSnapchatSpotlight: (Boolean) -> Unit
@@ -97,6 +100,21 @@ fun FocusedSocialSection(
                     )
                 }
             }
+        }
+
+        item(key = "social_timer") {
+            FocusedCategoryTimerCard(
+                category = FocusedContentCategory.SOCIAL,
+                enabled = state.settings.socialEnabled,
+                timerMinutes = state.settings.socialTimerMinutes,
+                endAtMs = state.settings.socialEndAtMs,
+                nowWallMs = nowWallMs,
+                onSelectTimerMinutes = onSetSocialTimerMinutes,
+                timerExhausted = state.settings.socialTimerExhausted,
+                remainingMs = state.settings.socialRemainingMs,
+                timerDateIso = state.settings.socialTimerDateIso,
+                modifier = Modifier.widthIn(max = 640.dp)
+            )
         }
 
         item(key = "social_platforms_label") {

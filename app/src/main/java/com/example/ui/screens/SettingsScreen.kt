@@ -40,7 +40,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
@@ -94,6 +93,7 @@ import com.example.ui.components.MotionSheetContent
 import com.example.ui.components.motionButtonPress
 import com.example.ui.components.premiumClickable
 import com.example.ui.components.rememberPremiumTick
+import com.example.ui.screens.discipline.DisciplineScreen
 import com.example.ui.screens.settings.AboutSubpage
 import com.example.ui.screens.settings.AppStyleSubpage
 import com.example.ui.screens.settings.AppearanceSubpage
@@ -110,7 +110,7 @@ import com.example.widget.BuildWidgetType
 import java.io.File
 
 private enum class SettingsSubpage {
-    NONE, APP_STYLE, APPEARANCE, WIDGETS, CUSTOMIZE_WIDGET, PREFERENCES, CUSTOM_NOTIFICATIONS, DATA, PRIVACY, ABOUT
+    NONE, APP_STYLE, APPEARANCE, DISCIPLINE, WIDGETS, CUSTOMIZE_WIDGET, PREFERENCES, CUSTOM_NOTIFICATIONS, DATA, PRIVACY, ABOUT
 }
 
 private enum class SettingsModal {
@@ -124,6 +124,8 @@ fun SettingsScreen(
     appLockState: AppLockUiState,
     viewModel: IsleViewModel,
     onOpenUsageSettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit = {},
+    onOpenColorCorrectionSettings: () -> Unit = {},
     onRequestToggleAppLock: (Boolean) -> Unit,
     onSubpageActiveChange: (Boolean) -> Unit = {},
     onBackToToday: (() -> Unit)? = null
@@ -136,6 +138,7 @@ fun SettingsScreen(
     var dataStatusMessage by remember { mutableStateOf<String?>(null) }
     val widgetCustomizations by viewModel.widgetCustomizations.collectAsStateWithLifecycle()
     val importedWidgetImage by viewModel.importedWidgetImagePath.collectAsStateWithLifecycle()
+    val disciplineState by viewModel.disciplineState.collectAsStateWithLifecycle()
 
     fun formatExportMessage(result: BackupExportResult): String = when (result) {
         is BackupExportResult.Saved -> when {
@@ -183,6 +186,7 @@ fun SettingsScreen(
         targetState = activeSubpage,
         transitionSpec = {
             val isBackNested = (initialState == SettingsSubpage.WIDGETS && targetState == SettingsSubpage.APPEARANCE) ||
+                (initialState == SettingsSubpage.DISCIPLINE && targetState == SettingsSubpage.APPEARANCE) ||
                 (initialState == SettingsSubpage.CUSTOM_NOTIFICATIONS && targetState == SettingsSubpage.APPEARANCE) ||
                 (initialState == SettingsSubpage.CUSTOMIZE_WIDGET && targetState == SettingsSubpage.WIDGETS)
             tokens.motion.screenPushPopTransform(
@@ -195,6 +199,7 @@ fun SettingsScreen(
             SettingsSubpage.APP_STYLE -> {
                 AppStyleSubpage(
                     selectedStyle = state.prefs.designStyle,
+                    isLockedToMinimal = disciplineState.isStyleLockedToMinimal,
                     onSelectStyle = { viewModel.setDesignStyle(it) },
                     onBack = { activeSubpage = SettingsSubpage.NONE }
                 )
@@ -203,6 +208,7 @@ fun SettingsScreen(
             SettingsSubpage.APPEARANCE -> {
                 AppearanceSubpage(
                     state = state,
+                    disciplineState = disciplineState,
                     onBack = { activeSubpage = SettingsSubpage.NONE },
                     onThemeModeChange = { viewModel.setThemeMode(it) },
                     onColorThemeChange = { viewModel.setColorThemePreset(it) },
@@ -214,7 +220,25 @@ fun SettingsScreen(
                     onOpenWidgets = { activeSubpage = SettingsSubpage.WIDGETS },
                     onOpenCustomReminder = { activeSubpage = SettingsSubpage.CUSTOM_NOTIFICATIONS },
                     onReduceMotionChange = { viewModel.setReduceMotion(it) },
-                    onHighGraphicIslandChange = { viewModel.setHighGraphicIslandEnabled(it) }
+                    onHighGraphicIslandChange = { viewModel.setHighGraphicIslandEnabled(it) },
+                    onToggleDisciplineMode = { viewModel.setDisciplineModeEnabled(it) },
+                    onOpenDiscipline = { activeSubpage = SettingsSubpage.DISCIPLINE }
+                )
+            }
+
+            SettingsSubpage.DISCIPLINE -> {
+                DisciplineScreen(
+                    disciplineState = disciplineState,
+                    onBack = { activeSubpage = SettingsSubpage.APPEARANCE },
+                    onToggleDiscipline = { viewModel.setDisciplineModeEnabled(it) },
+                    onChangeDailyGoal = { viewModel.setDailyGoalMinutes(it) },
+                    onRequestActivateObsession = { viewModel.requestActivateObsessionMode() },
+                    onDeactivateObsession = { viewModel.deactivateObsessionMode() },
+                    onDismissObsessionFailure = { viewModel.dismissObsessionFailure() },
+                    onDismissObsessionAutoDeactivated = { viewModel.dismissObsessionAutoDeactivatedNotice() },
+                    onOpenUsageSettings = onOpenUsageSettings,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenColorCorrectionSettings = onOpenColorCorrectionSettings
                 )
             }
 
@@ -258,6 +282,7 @@ fun SettingsScreen(
             SettingsSubpage.PREFERENCES -> {
                 PreferencesSubpage(
                     state = state,
+                    isDisciplineCommitmentActive = disciplineState.isCommitmentActive,
                     onBack = { activeSubpage = SettingsSubpage.NONE },
                     onLanguageModeChange = { viewModel.setLanguageMode(it) },
                     onWeekStartsMondayChange = { viewModel.setWeekStartsMonday(it) },
@@ -814,7 +839,7 @@ private fun SettingsRootContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Palette,
+                            imageVector = Icons.Outlined.Smartphone,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(tokens.iconSize)
@@ -828,8 +853,16 @@ private fun SettingsRootContent(
                         modifier = Modifier.weight(1f)
                     )
 
+                    val styleTrailing = if (state.prefs.isObsessionStyleLocked) {
+                        stringResource(
+                            R.string.app_style_locked_trailing,
+                            stringResource(state.prefs.designStyle.labelRes)
+                        )
+                    } else {
+                        stringResource(state.prefs.designStyle.labelRes)
+                    }
                     Text(
-                        text = stringResource(state.prefs.designStyle.labelRes),
+                        text = styleTrailing,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -854,7 +887,7 @@ private fun SettingsRootContent(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("settings_card_appearance"),
-                    icon = Icons.Outlined.Brush,
+                    icon = Icons.Outlined.Palette,
                     title = stringResource(R.string.settings_card_appearance_title),
                     subtitle = stringResource(R.string.settings_card_appearance_desc),
                     onClick = onOpenAppearance
@@ -1086,10 +1119,18 @@ private fun ClassicSettingsRootContent(
                     .testTag("settings_app_style_row"),
                 shape = cardShape
             ) {
+                val classicStyleTrailing = if (state.prefs.isObsessionStyleLocked) {
+                    stringResource(
+                        R.string.app_style_locked_trailing,
+                        stringResource(state.prefs.designStyle.labelRes)
+                    )
+                } else {
+                    stringResource(state.prefs.designStyle.labelRes)
+                }
                 ClassicSettingsListRow(
                     icon = Icons.Outlined.Smartphone,
                     title = stringResource(R.string.settings_app_style_row),
-                    trailingValue = stringResource(state.prefs.designStyle.labelRes)
+                    trailingValue = classicStyleTrailing
                 )
             }
 
@@ -1368,10 +1409,18 @@ private fun MinimalSettingsRootContent(
                     .testTag("settings_app_style_row"),
                 shape = cardShape
             ) {
+                val minimalStyleTrailing = if (state.prefs.isObsessionStyleLocked) {
+                    stringResource(
+                        R.string.app_style_locked_trailing,
+                        stringResource(state.prefs.designStyle.labelRes)
+                    )
+                } else {
+                    stringResource(state.prefs.designStyle.labelRes)
+                }
                 MinimalSettingsListRow(
                     icon = Icons.Outlined.Smartphone,
                     title = stringResource(R.string.settings_app_style_row),
-                    trailingValue = stringResource(state.prefs.designStyle.labelRes)
+                    trailingValue = minimalStyleTrailing
                 )
             }
 

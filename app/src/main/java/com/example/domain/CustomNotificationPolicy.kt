@@ -120,8 +120,7 @@ object CustomNotificationPolicy {
         if (sanitizeMessage(message).isEmpty()) {
             return NotificationValidationResult.Invalid(NotificationValidationError.EMPTY_MESSAGE)
         }
-        if (type == CustomNotificationType.TIME_BASED &&
-            repeatMode == NotificationRepeatMode.WEEKDAYS &&
+        if (repeatMode == NotificationRepeatMode.WEEKDAYS &&
             (weekdaysMask and ALL_WEEKDAYS_MASK) == 0
         ) {
             return NotificationValidationResult.Invalid(NotificationValidationError.NO_WEEKDAYS_SELECTED)
@@ -251,16 +250,37 @@ object CustomNotificationPolicy {
     }
 
     /**
-     * Returns whether a TIME_BASED notification should stay enabled after firing.
+     * Returns whether a notification should stay enabled after firing.
      * `ONCE` notifications automatically disable themselves after delivering once.
      */
-    fun shouldStayEnabledAfterTimeTrigger(entity: CustomNotificationEntity): Boolean =
+    fun shouldStayEnabledAfterTrigger(entity: CustomNotificationEntity): Boolean =
         NotificationRepeatMode.fromStored(entity.repeatMode) != NotificationRepeatMode.ONCE
+
+    fun shouldStayEnabledAfterTimeTrigger(entity: CustomNotificationEntity): Boolean =
+        shouldStayEnabledAfterTrigger(entity)
+
+    /**
+     * Maps an ISO calendar date (`yyyy-MM-dd`) to its weekday bit (`BIT_MONDAY`..`BIT_SUNDAY`),
+     * returning `0` if [dateIso] cannot be parsed.
+     */
+    fun weekdayBitForIsoDate(dateIso: String): Int {
+        val parts = dateIso.trim().split("-")
+        if (parts.size != 3) return 0
+        val year = parts[0].toIntOrNull() ?: return 0
+        val month = parts[1].toIntOrNull() ?: return 0
+        val day = parts[2].toIntOrNull() ?: return 0
+        if (month !in 1..12 || day !in 1..31) return 0
+        val cal = Calendar.getInstance().apply {
+            clear()
+            set(year, month - 1, day)
+        }
+        return calendarDayToBit(cal.get(Calendar.DAY_OF_WEEK))
+    }
 
     /**
      * Evaluates all SCREEN_TIME_BASED notifications against today's accumulated screen time.
-     * Supports multiple independent thresholds and guarantees each threshold fires at most once
-     * per logical day ([logicalTodayIso]).
+     * Supports Once/Daily/Weekdays repeat rules, multiple independent thresholds, and guarantees
+     * each threshold fires at most once per logical day ([logicalTodayIso]).
      */
     fun evaluateScreenTimeTriggers(
         notifications: List<CustomNotificationEntity>,
@@ -268,6 +288,7 @@ object CustomNotificationPolicy {
         logicalTodayIso: String
     ): List<CustomNotificationEntity> {
         if (todayScreenTimeMinutes <= 0 || logicalTodayIso.isBlank()) return emptyList()
+        val todayBit = weekdayBitForIsoDate(logicalTodayIso)
         return notifications
             .asSequence()
             .filter { it.isEnabled }
@@ -275,6 +296,16 @@ object CustomNotificationPolicy {
             .filter { it.thresholdMinutes in MIN_THRESHOLD_MINUTES..MAX_THRESHOLD_MINUTES }
             .filter { todayScreenTimeMinutes >= it.thresholdMinutes }
             .filter { it.lastTriggeredDateIso != logicalTodayIso }
+            .filter { entity ->
+                when (NotificationRepeatMode.fromStored(entity.repeatMode)) {
+                    NotificationRepeatMode.ONCE -> entity.lastTriggeredDateIso.isBlank()
+                    NotificationRepeatMode.DAILY -> true
+                    NotificationRepeatMode.WEEKDAYS -> {
+                        val mask = entity.weekdaysMask and ALL_WEEKDAYS_MASK
+                        mask != 0 && todayBit != 0 && (mask and todayBit) != 0
+                    }
+                }
+            }
             .sortedWith(compareBy<CustomNotificationEntity> { it.thresholdMinutes }.thenBy { it.id })
             .toList()
     }

@@ -73,6 +73,7 @@ import com.example.data.local.TopAppsCodec
 import com.example.domain.IslandMapEngine
 import com.example.domain.IsleDate
 import com.example.domain.StreakCalculator
+import com.example.domain.discipline.DisciplineUiState
 import com.example.ui.IsleUiState
 import com.example.ui.canvas.ConsistencyDonutRing
 import com.example.ui.components.ExpressSegmentedPill
@@ -82,6 +83,8 @@ import com.example.ui.components.premiumFadeScaleTransform
 import com.example.ui.components.premiumHorizontalSlideTransform
 import com.example.ui.components.premiumVerticalTickTransform
 import com.example.ui.island.IslandSnapshotOrPreview
+import com.example.ui.screens.discipline.DisciplineReportScreen
+import com.example.ui.screens.discipline.DisciplineReportTopBarButton
 import com.example.ui.screens.stats.ClassicStatsContent
 import com.example.ui.screens.stats.ExpressStatsContent
 import com.example.ui.screens.stats.MinimalStatsContent
@@ -103,49 +106,91 @@ private enum class ConsistencyWindow(val days: Int, val labelRes: Int) {
 @Composable
 fun StatsScreen(
     state: IsleUiState,
+    disciplineState: DisciplineUiState = DisciplineUiState(),
     onOpenIslandTab: () -> Unit,
     onOpenFocusTimer: () -> Unit = {},
     onDeleteFocusSession: (Long) -> Unit = {},
     onSubpageActiveChange: (Boolean) -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
-    if (onBack != null) {
+    var showDisciplineReport by remember { mutableStateOf(false) }
+    var childSubpageActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(disciplineState.disciplineEnabled) {
+        if (!disciplineState.disciplineEnabled) {
+            showDisciplineReport = false
+        }
+    }
+    LaunchedEffect(showDisciplineReport, childSubpageActive) {
+        onSubpageActiveChange(showDisciplineReport || childSubpageActive)
+    }
+
+    val tokens = LocalIsleDesign.current
+    val showingReport = showDisciplineReport && disciplineState.disciplineEnabled
+    val showDisciplineReportButton = disciplineState.disciplineEnabled
+    val openDisciplineReport: () -> Unit = { showDisciplineReport = true }
+
+    if (!showingReport && onBack != null) {
         BackHandler(onBack = onBack)
     }
-    val tokens = LocalIsleDesign.current
-    when (tokens.style) {
-        DesignStyle.EXPRESS -> {
-            ExpressStatsContent(
-                state = state,
-                onOpenIslandTab = onOpenIslandTab,
-                onOpenFocusTimer = onOpenFocusTimer,
-                onDeleteFocusSession = onDeleteFocusSession,
-                onSubpageActiveChange = onSubpageActiveChange
+
+    AnimatedContent(
+        targetState = showingReport,
+        transitionSpec = {
+            premiumHorizontalSlideTransform(
+                forward = targetState,
+                reduceMotion = tokens.motion.reduceMotion,
+                motion = tokens.motion
             )
-            return
-        }
-        DesignStyle.CLASSIC -> {
-            ClassicStatsContent(
-                state = state,
-                onOpenIslandTab = onOpenIslandTab,
-                onOpenFocusTimer = onOpenFocusTimer,
-                onDeleteFocusSession = onDeleteFocusSession,
-                onSubpageActiveChange = onSubpageActiveChange
+        },
+        label = "stats_discipline_report_transition",
+        modifier = Modifier.fillMaxSize()
+    ) { isReport ->
+        if (isReport) {
+            DisciplineReportScreen(
+                disciplineState = disciplineState,
+                onBack = { showDisciplineReport = false }
             )
-            return
-        }
-        DesignStyle.MINIMAL -> {
-            MinimalStatsContent(
-                state = state,
-                onOpenIslandTab = onOpenIslandTab,
-                onOpenFocusTimer = onOpenFocusTimer,
-                onDeleteFocusSession = onDeleteFocusSession,
-                onSubpageActiveChange = onSubpageActiveChange,
-                onBack = onBack
-            )
-            return
+        } else {
+            when (tokens.style) {
+                DesignStyle.EXPRESS -> {
+                    ExpressStatsContent(
+                        state = state,
+                        onOpenIslandTab = onOpenIslandTab,
+                        onOpenFocusTimer = onOpenFocusTimer,
+                        onDeleteFocusSession = onDeleteFocusSession,
+                        onSubpageActiveChange = { childSubpageActive = it },
+                        showDisciplineReportButton = showDisciplineReportButton,
+                        onOpenDisciplineReport = openDisciplineReport
+                    )
+                }
+                DesignStyle.CLASSIC -> {
+                    ClassicStatsContent(
+                        state = state,
+                        onOpenIslandTab = onOpenIslandTab,
+                        onOpenFocusTimer = onOpenFocusTimer,
+                        onDeleteFocusSession = onDeleteFocusSession,
+                        onSubpageActiveChange = { childSubpageActive = it },
+                        showDisciplineReportButton = showDisciplineReportButton,
+                        onOpenDisciplineReport = openDisciplineReport
+                    )
+                }
+                DesignStyle.MINIMAL -> {
+                    MinimalStatsContent(
+                        state = state,
+                        onOpenIslandTab = onOpenIslandTab,
+                        onOpenFocusTimer = onOpenFocusTimer,
+                        onDeleteFocusSession = onDeleteFocusSession,
+                        onSubpageActiveChange = { childSubpageActive = it },
+                        onBack = onBack,
+                        showDisciplineReportButton = showDisciplineReportButton,
+                        onOpenDisciplineReport = openDisciplineReport
+                    )
+                }
+            }
         }
     }
+    return
     val cs = MaterialTheme.colorScheme
     val today = state.todayDate
     val historyByIso = remember(state.history) { state.history.associateBy { it.dateIso } }
@@ -235,6 +280,12 @@ fun StatsScreen(
                     color = cs.onBackground,
                     textAlign = TextAlign.Center
                 )
+                if (showDisciplineReportButton) {
+                    DisciplineReportTopBarButton(
+                        onClick = openDisciplineReport,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
+                }
             }
 
             // 2. Segmented Overview | Activity switch (46dp / 36dp)

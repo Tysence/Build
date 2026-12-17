@@ -259,4 +259,71 @@ class CustomNotificationPolicyUnitTest {
         assertEquals("9:05 AM", CustomNotificationPolicy.formatClockTime(9, 5, is24Hour = false))
         assertEquals("21:05", CustomNotificationPolicy.formatClockTime(21, 5, is24Hour = true))
     }
+
+    @Test
+    fun screenTimeOnce_triggersOnceAndShouldAutoDisable() {
+        val onceRule = CustomNotificationEntity(
+            id = 20L,
+            title = "One-Time Limit",
+            message = "Hit 45 minutes",
+            type = CustomNotificationType.SCREEN_TIME_BASED.name,
+            isEnabled = true,
+            repeatMode = NotificationRepeatMode.ONCE.name,
+            thresholdMinutes = 45
+        )
+        assertFalse(CustomNotificationPolicy.shouldStayEnabledAfterTrigger(onceRule))
+
+        val firstEval = CustomNotificationPolicy.evaluateScreenTimeTriggers(listOf(onceRule), 50, "2026-04-15")
+        assertEquals(listOf(20L), firstEval.map { it.id })
+
+        // Even before isEnabled flips, once lastTriggeredDateIso is populated it must not trigger again on a later day
+        val triggeredOnce = onceRule.copy(lastTriggeredDateIso = "2026-04-15")
+        assertTrue(CustomNotificationPolicy.evaluateScreenTimeTriggers(listOf(triggeredOnce), 90, "2026-04-16").isEmpty())
+    }
+
+    @Test
+    fun screenTimeWeekdays_validatesAndEvaluatesMatchingDaysOnly() {
+        // Empty weekday mask on SCREEN_TIME_BASED WEEKDAYS is rejected identically to TIME_BASED
+        assertEquals(
+            NotificationValidationResult.Invalid(NotificationValidationError.NO_WEEKDAYS_SELECTED),
+            CustomNotificationPolicy.validate(
+                title = "Weekday Screen Alert",
+                message = "Take a break",
+                type = CustomNotificationType.SCREEN_TIME_BASED,
+                repeatMode = NotificationRepeatMode.WEEKDAYS,
+                weekdaysMask = 0,
+                thresholdMinutes = 60
+            )
+        )
+
+        // 2026-04-15 = Wednesday, 2026-04-16 = Thursday, 2026-04-17 = Friday
+        val wedFriRule = CustomNotificationEntity(
+            id = 21L,
+            title = "Wed/Fri Screen Check",
+            message = "Step outside",
+            type = CustomNotificationType.SCREEN_TIME_BASED.name,
+            isEnabled = true,
+            repeatMode = NotificationRepeatMode.WEEKDAYS.name,
+            weekdaysMask = CustomNotificationPolicy.BIT_WEDNESDAY or CustomNotificationPolicy.BIT_FRIDAY,
+            thresholdMinutes = 60
+        )
+        assertTrue(CustomNotificationPolicy.shouldStayEnabledAfterTrigger(wedFriRule))
+
+        // Wednesday -> triggers once, blocked on same Wednesday once marked
+        assertEquals(
+            listOf(21L),
+            CustomNotificationPolicy.evaluateScreenTimeTriggers(listOf(wedFriRule), 65, "2026-04-15").map { it.id }
+        )
+        val afterWed = wedFriRule.copy(lastTriggeredDateIso = "2026-04-15")
+        assertTrue(CustomNotificationPolicy.evaluateScreenTimeTriggers(listOf(afterWed), 80, "2026-04-15").isEmpty())
+
+        // Thursday -> NOT in mask, must NOT trigger
+        assertTrue(CustomNotificationPolicy.evaluateScreenTimeTriggers(listOf(afterWed), 120, "2026-04-16").isEmpty())
+
+        // Friday -> in mask, triggers cleanly
+        assertEquals(
+            listOf(21L),
+            CustomNotificationPolicy.evaluateScreenTimeTriggers(listOf(afterWed), 60, "2026-04-17").map { it.id }
+        )
+    }
 }
