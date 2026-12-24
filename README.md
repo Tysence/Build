@@ -6,7 +6,7 @@
 
 **Turn your time into progress.**
 
-An offline-first Android application for mindful screen-time tracking, deep focus sessions, daily planning, and an interactive 3D Mykonos island that grows alongside your habits.
+An offline-first Android application for mindful screen-time tracking, deep focus sessions, daily planning, and an interactive 3D island that grows alongside your habits.
 
 ![Platform](https://img.shields.io/badge/Platform-Android-2ED573?style=flat-square&logo=android&logoColor=000000)
 ![Language](https://img.shields.io/badge/Language-Kotlin-2ED573?style=flat-square&logo=kotlin&logoColor=000000)
